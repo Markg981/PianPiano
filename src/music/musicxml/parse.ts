@@ -1,0 +1,718 @@
+import { IMPORT_LIMITS } from '../../config';
+import {
+  EPS,
+  snap,
+  type Hand,
+  type HandSource,
+  type KeyInfo,
+  type Measure,
+  type NoteType,
+  type Pitch,
+  type Score,
+  type ScoreIssue,
+  type ScoreNote,
+  type StaffInfo,
+  type Step,
+} from '../model';
+import { pitchToMidi, STEPS } from '../pitch';
+
+/**
+ * Importazione MusicXML non compresso (score-partwise).
+ *
+ * Sottoinsieme supportato: note, accordi, pause, alterazioni, legature di valore,
+ * battute (anche in levare), cambi di metro, gruppi irregolari semplici, diteggiature
+ * e fino a due pentagrammi nella parte pianistica.
+ * Ritornelli, volte e salti (D.C., D.S., Coda, Fine) NON vengono eseguiti: sono
+ * segnalati con gravità "sequence" e la pratica richiede una conferma esplicita.
+ */
+
+export type ImportErrorCode =
+  | 'too-large'
+  | 'compressed-mxl'
+  | 'invalid-xml'
+  | 'not-musicxml'
+  | 'timewise'
+  | 'no-parts'
+  | 'no-notes'
+  | 'too-complex'
+  | 'invalid-midi'
+  | 'unsupported-format';
+
+export class ImportError extends Error {
+  readonly code: ImportErrorCode;
+  constructor(code: ImportErrorCode, message: string) {
+    super(message);
+    this.name = 'ImportError';
+    this.code = code;
+  }
+}
+
+const NOTE_TYPES: NoteType[] = ['whole', 'half', 'quarter', 'eighth', '16th', '32nd'];
+
+function childElements(el: Element): Element[] {
+  const out: Element[] = [];
+  for (let i = 0; i < el.childNodes.length; i++) {
+    const n = el.childNodes[i];
+    if (n.nodeType === 1) out.push(n as Element);
+  }
+  return out;
+}
+function child(el: Element, name: string): Element | undefined {
+  return childElements(el).find((c) => c.tagName === name);
+}
+function children(el: Element, name: string): Element[] {
+  return childElements(el).filter((c) => c.tagName === name);
+}
+function text(el: Element | undefined): string {
+  return (el?.textContent ?? '').trim();
+}
+function num(el: Element | undefined, fallback = NaN): number {
+  const v = parseFloat(text(el));
+  return Number.isFinite(v) ? v : fallback;
+}
+
+interface RawNote {
+  partIndex: number;
+  measureIndex: number;
+  localStaff: number;
+  voice: number;
+  /** Posizione nella battuta, in battiti. */
+  rel: number;
+  duration: number;
+  rest: boolean;
+  pitch?: Pitch;
+  tieStart: boolean;
+  tieStop: boolean;
+  type?: NoteType;
+  dots: number;
+  fingering?: number;
+  tuplet?: { actual: number; normal: number };
+}
+
+interface RawMeasure {
+  numberAttr: string;
+  implicit: boolean;
+  timeSig: { beats: number; beatType: number };
+  /** Posizione massima raggiunta dal contenuto, in battiti. */
+  extent: number;
+}
+
+interface RawPart {
+  index: number;
+  name: string;
+  staves: number;
+  clefs: Map<number, 'treble' | 'bass'>;
+  notes: RawNote[];
+  measures: RawMeasure[];
+}
+
+class IssueBag {
+  private readonly map = new Map<string, ScoreIssue>();
+  add(issue: ScoreIssue): void {
+    const existing = this.map.get(issue.code);
+    if (!existing) {
+      this.map.set(issue.code, { ...issue, measures: issue.measures ? [...issue.measures] : undefined });
+      return;
+    }
+    if (issue.measures) {
+      const set = new Set([...(existing.measures ?? []), ...issue.measures]);
+      existing.measures = [...set].sort((a, b) => a - b);
+    }
+  }
+  list(): ScoreIssue[] {
+    const order = { sequence: 0, warning: 1, info: 2 } as const;
+    return [...this.map.values()].sort((a, b) => order[a.severity] - order[b.severity]);
+  }
+}
+
+const JUMP_WORDS = /\b(d\.?\s?c\.?|d\.?\s?s\.?|da capo|dal segno|al fine|al coda|to coda|fine)\b/i;
+
+export interface ParseOptions {
+  /** Titolo di ripiego (es. nome del file) se il file non ne dichiara uno. */
+  fallbackTitle?: string;
+}
+
+export function parseMusicXml(xml: string, options: ParseOptions = {}): Score {
+  if (xml.length > IMPORT_LIMITS.maxFileBytes) {
+    throw new ImportError(
+      'too-large',
+      `Il file supera il limite di ${Math.round(IMPORT_LIMITS.maxFileBytes / 1024 / 1024)} MB.`,
+    );
+  }
+  if (xml.startsWith('PK')) {
+    throw new ImportError(
+      'compressed-mxl',
+      'Questo è un file MusicXML compresso (.mxl), non ancora supportato. Esporta il brano come MusicXML non compresso (.musicxml o .xml).',
+    );
+  }
+  const trimmed = xml.replace(/^﻿/, '').trimStart();
+  if (!trimmed.startsWith('<')) {
+    throw new ImportError('invalid-xml', 'Il file non contiene XML valido.');
+  }
+
+  let doc: Document;
+  try {
+    doc = new DOMParser().parseFromString(trimmed, 'application/xml');
+  } catch {
+    throw new ImportError('invalid-xml', 'Il file non contiene XML valido.');
+  }
+  const root = doc.documentElement;
+  if (!root || doc.getElementsByTagName('parsererror').length > 0) {
+    throw new ImportError('invalid-xml', 'Il file non contiene XML valido: controlla che non sia troncato o danneggiato.');
+  }
+  if (root.tagName === 'score-timewise') {
+    throw new ImportError(
+      'timewise',
+      'Il file usa il formato MusicXML "timewise", non supportato. Esportalo come "partwise" (è il formato predefinito di quasi tutti i programmi).',
+    );
+  }
+  if (root.tagName !== 'score-partwise') {
+    throw new ImportError('not-musicxml', 'Il file è XML ma non è uno spartito MusicXML (manca l\'elemento score-partwise).');
+  }
+
+  const issues = new IssueBag();
+  const partEls = children(root, 'part');
+  if (partEls.length === 0) throw new ImportError('no-parts', 'Lo spartito non contiene parti.');
+  if (partEls.length > IMPORT_LIMITS.maxParts) {
+    throw new ImportError('too-complex', `Lo spartito contiene ${partEls.length} parti: il limite è ${IMPORT_LIMITS.maxParts}.`);
+  }
+  const measureCount = Math.max(...partEls.map((p) => children(p, 'measure').length));
+  if (measureCount > IMPORT_LIMITS.maxMeasures) {
+    throw new ImportError('too-complex', `Lo spartito ha ${measureCount} battute: il limite è ${IMPORT_LIMITS.maxMeasures}.`);
+  }
+
+  const partNames = new Map<string, string>();
+  const partList = child(root, 'part-list');
+  if (partList) {
+    for (const sp of children(partList, 'score-part')) {
+      partNames.set(sp.getAttribute('id') ?? '', text(child(sp, 'part-name')));
+    }
+  }
+
+  // --- Lettura di tutte le parti -----------------------------------------
+  const header = { key: undefined as KeyInfo | undefined, tempo: undefined as number | undefined };
+  const rawParts: RawPart[] = partEls.map((el, index) =>
+    readPart(el, index, partNames.get(el.getAttribute('id') ?? '') ?? '', issues, header),
+  );
+
+  // --- Scelta delle parti da usare ---------------------------------------
+  const withNotes = rawParts.filter((p) => p.notes.some((n) => !n.rest));
+  if (withNotes.length === 0) throw new ImportError('no-notes', 'Lo spartito non contiene note suonabili.');
+
+  let selected: RawPart[];
+  const grand = withNotes.find((p) => p.staves >= 2);
+  if (grand) {
+    selected = [grand];
+  } else if (withNotes.length === 2) {
+    selected = withNotes;
+  } else {
+    selected = [withNotes[0]];
+  }
+  if (selected.length < withNotes.length) {
+    const used = selected.map((p) => p.name || `parte ${p.index + 1}`).join(', ');
+    issues.add({
+      code: 'parts-ignored',
+      severity: 'warning',
+      message: `Il file contiene ${withNotes.length} parti: viene usata solo ${used}. Le altre parti non sono mostrate né valutate.`,
+    });
+  }
+  if (selected.some((p) => p.staves > 2)) {
+    issues.add({
+      code: 'extra-staves',
+      severity: 'warning',
+      message: 'La parte ha più di due pentagrammi: vengono usati solo i primi due.',
+    });
+  }
+
+  // --- Mappa pentagrammi normalizzati ------------------------------------
+  const staves: StaffInfo[] = [];
+  const staffKey = (partIndex: number, localStaff: number) => `${partIndex}:${localStaff}`;
+  const staffMap = new Map<string, number>();
+  if (selected.length === 1) {
+    const p = selected[0];
+    const count = Math.min(2, p.staves);
+    for (let s = 1; s <= count; s++) {
+      staffMap.set(staffKey(p.index, s), s);
+      const clef = p.clefs.get(s) ?? (s === 1 ? 'treble' : 'bass');
+      let hand: Hand;
+      let handSource: HandSource;
+      if (count === 2) {
+        hand = s === 1 ? 'R' : 'L';
+        handSource = 'staff';
+      } else {
+        hand = clef === 'bass' ? 'L' : 'R';
+        handSource = 'clef';
+      }
+      staves.push({ partIndex: p.index, staff: s, clef, hand, handSource });
+    }
+  } else {
+    selected.forEach((p, i) => {
+      staffMap.set(staffKey(p.index, 1), i + 1);
+      staves.push({
+        partIndex: p.index,
+        staff: i + 1,
+        clef: p.clefs.get(1) ?? (i === 0 ? 'treble' : 'bass'),
+        hand: i === 0 ? 'R' : 'L',
+        handSource: 'staff',
+      });
+    });
+  }
+  issues.add({
+    code: 'hands-assumed',
+    severity: 'info',
+    message:
+      staves.length === 2
+        ? 'Le mani sono state assegnate in base al pentagramma (superiore = destra, inferiore = sinistra). Se non è corretto, puoi scambiarle nelle opzioni di pratica.'
+        : `La mano (${staves[0].hand === 'R' ? 'destra' : 'sinistra'}) è stata dedotta dalla chiave. Puoi cambiarla nelle opzioni di pratica.`,
+  });
+
+  // --- Battute ------------------------------------------------------------
+  const measures: Measure[] = [];
+  let cursor = 0;
+  const numbers: number[] = [];
+  for (let m = 0; m < measureCount; m++) {
+    const raws = selected.map((p) => p.measures[m]).filter(Boolean);
+    const first = raws[0];
+    const timeSig = first?.timeSig ?? measures[m - 1]?.timeSig ?? { beats: 4, beatType: 4 };
+    const nominal = snap((timeSig.beats * 4) / timeSig.beatType);
+    const extent = snap(Math.max(0, ...raws.map((r) => r.extent)));
+    const implicit = raws.some((r) => r.implicit);
+    let length = nominal;
+    if (extent > nominal + EPS) length = extent;
+    else if (extent > EPS && extent < nominal - EPS && (implicit || m === 0 || m === measureCount - 1)) length = extent;
+    measures.push({ index: m, number: m + 1, start: cursor, length, timeSig });
+    numbers.push(parseInt(first?.numberAttr ?? '', 10));
+    cursor = snap(cursor + length);
+  }
+  // Usa i numeri del file solo se sono interi strettamente crescenti.
+  const numbersUsable = numbers.every((n, i) => Number.isFinite(n) && (i === 0 || n > numbers[i - 1]));
+  if (numbersUsable) measures.forEach((m, i) => (m.number = numbers[i]));
+  else if (measures.length > 1 && measures[0].length < snap((measures[0].timeSig.beats * 4) / measures[0].timeSig.beatType) - EPS) {
+    measures.forEach((m, i) => (m.number = i)); // anacrusi = battuta 0
+  }
+
+  // --- Note ----------------------------------------------------------------
+  const notes: ScoreNote[] = [];
+  const counters = new Map<string, number>();
+  for (const p of selected) {
+    for (const r of p.notes) {
+      const staff = staffMap.get(staffKey(p.index, r.localStaff));
+      if (!staff) continue; // pentagramma oltre il secondo
+      const measure = measures[r.measureIndex];
+      const ck = `${r.measureIndex}-${staff}-${r.voice}`;
+      const n = counters.get(ck) ?? 0;
+      counters.set(ck, n + 1);
+      const duration = snap(r.duration);
+      notes.push({
+        id: `m${r.measureIndex}-s${staff}-v${r.voice}-n${n}`,
+        partIndex: p.index,
+        measureIndex: r.measureIndex,
+        staff,
+        voice: r.voice,
+        onset: snap(measure.start + r.rel),
+        duration,
+        rest: r.rest,
+        midi: r.pitch ? pitchToMidi(r.pitch) : undefined,
+        pitch: r.pitch,
+        tieStart: r.tieStart,
+        tieStop: r.tieStop,
+        soundingDuration: duration,
+        type: r.type,
+        dots: r.dots,
+        fingering: r.fingering,
+        tuplet: r.tuplet,
+      });
+    }
+  }
+  if (notes.length > IMPORT_LIMITS.maxNotes) {
+    throw new ImportError('too-complex', `Lo spartito contiene ${notes.length} note e pause: il limite è ${IMPORT_LIMITS.maxNotes}.`);
+  }
+  notes.sort((a, b) => a.onset - b.onset || a.staff - b.staff || (a.midi ?? -1) - (b.midi ?? -1));
+  resolveTies(notes, issues, measures);
+
+  const outOfMidi = notes.some((n) => n.midi !== undefined && (n.midi < 0 || n.midi > 127));
+  if (outOfMidi) throw new ImportError('too-complex', 'Lo spartito contiene note fuori dall\'intervallo MIDI 0–127.');
+
+  const title =
+    text(child(child(root, 'work') ?? root, 'work-title')) ||
+    text(child(root, 'movement-title')) ||
+    options.fallbackTitle ||
+    'Brano senza titolo';
+  const identification = child(root, 'identification');
+  const composer = identification
+    ? text(children(identification, 'creator').find((c) => (c.getAttribute('type') ?? 'composer') === 'composer'))
+    : '';
+
+  const key: KeyInfo = header.key ?? { fifths: 0, mode: 'major', reliable: false };
+  if (!header.key) {
+    issues.add({
+      code: 'no-key',
+      severity: 'info',
+      message: 'Il file non dichiara una tonalità: i gradi della scala 1–7 non sono disponibili, vengono usati i nomi delle note.',
+    });
+  }
+
+  return {
+    title,
+    composer: composer || undefined,
+    tempoBpm: clampTempo(header.tempo ?? 90),
+    key,
+    measures,
+    notes,
+    staves,
+    totalBeats: cursor,
+    issues: issues.list(),
+    origin: 'musicxml',
+    transposedBy: 0,
+  };
+}
+
+function clampTempo(bpm: number): number {
+  if (!Number.isFinite(bpm) || bpm <= 0) return 90;
+  return Math.max(20, Math.min(300, Math.round(bpm)));
+}
+
+function readPart(
+  partEl: Element,
+  index: number,
+  name: string,
+  issues: IssueBag,
+  header: { key?: KeyInfo; tempo?: number },
+): RawPart {
+  const part: RawPart = { index, name, staves: 1, clefs: new Map(), notes: [], measures: [] };
+  let divisions = 1;
+  let timeSig = { beats: 4, beatType: 4 };
+
+  children(partEl, 'measure').forEach((mEl, measureIndex) => {
+    const measureNo = measureIndex + 1;
+    let pos = 0; // battiti dall'inizio della battuta
+    let extent = 0;
+    let lastOnset = 0;
+    const raw: RawMeasure = {
+      numberAttr: mEl.getAttribute('number') ?? '',
+      implicit: mEl.getAttribute('implicit') === 'yes',
+      timeSig,
+      extent: 0,
+    };
+
+    for (const el of childElements(mEl)) {
+      switch (el.tagName) {
+        case 'attributes': {
+          const d = num(child(el, 'divisions'));
+          if (Number.isFinite(d) && d > 0) divisions = d;
+          const st = num(child(el, 'staves'));
+          if (Number.isFinite(st) && st >= 1) part.staves = Math.max(part.staves, Math.round(st));
+          const keyEl = child(el, 'key');
+          if (keyEl) {
+            const fifths = num(child(keyEl, 'fifths'));
+            const modeText = text(child(keyEl, 'mode')).toLowerCase();
+            if (Number.isFinite(fifths) && Math.abs(fifths) <= 7) {
+              const mode = modeText === 'minor' ? 'minor' : 'major';
+              const reliable = modeText === '' || modeText === 'major' || modeText === 'minor';
+              if (!header.key) {
+                header.key = { fifths: Math.round(fifths), mode, reliable };
+                if (!reliable) {
+                  issues.add({
+                    code: 'key-mode',
+                    severity: 'info',
+                    message: `Il modo "${modeText}" non è maggiore o minore: i gradi della scala non sono disponibili.`,
+                  });
+                }
+              } else if (header.key.fifths !== Math.round(fifths) && index === 0) {
+                header.key.reliable = false;
+                issues.add({
+                  code: 'key-change',
+                  severity: 'warning',
+                  message:
+                    'Il brano cambia tonalità: lo spartito mostra l\'armatura iniziale con le alterazioni scritte nota per nota, e i gradi della scala non sono disponibili.',
+                  measures: [measureNo],
+                });
+              }
+            } else {
+              issues.add({
+                code: 'key-nonstandard',
+                severity: 'info',
+                message: 'Armatura di chiave non standard: vengono usati i nomi delle note.',
+              });
+            }
+          }
+          const timeEl = child(el, 'time');
+          if (timeEl) {
+            const beats = num(child(timeEl, 'beats'));
+            const beatType = num(child(timeEl, 'beat-type'));
+            if (Number.isFinite(beats) && Number.isFinite(beatType) && beats > 0 && beatType > 0) {
+              timeSig = { beats, beatType };
+              if (pos < EPS) raw.timeSig = timeSig;
+            } else {
+              issues.add({
+                code: 'time-nonstandard',
+                severity: 'warning',
+                message: 'Indicazione di tempo non standard: viene mantenuto il metro precedente.',
+                measures: [measureNo],
+              });
+            }
+          }
+          for (const clefEl of children(el, 'clef')) {
+            const staffNo = parseInt(clefEl.getAttribute('number') ?? '1', 10) || 1;
+            const sign = text(child(clefEl, 'sign')).toUpperCase();
+            const clef = sign === 'F' ? 'bass' : 'treble';
+            if (!part.clefs.has(staffNo)) {
+              part.clefs.set(staffNo, clef);
+              if (sign !== 'F' && sign !== 'G') {
+                issues.add({
+                  code: 'clef-other',
+                  severity: 'warning',
+                  message: `Chiave "${sign || '?'}" non supportata: lo spartito usa la chiave di violino.`,
+                });
+              }
+            } else if (part.clefs.get(staffNo) !== clef) {
+              issues.add({
+                code: 'clef-change',
+                severity: 'info',
+                message: 'Il brano cambia chiave durante l\'esecuzione: lo spartito mantiene la chiave iniziale.',
+                measures: [measureNo],
+              });
+            }
+          }
+          if (child(el, 'transpose')) {
+            issues.add({
+              code: 'transposing-part',
+              severity: 'warning',
+              message: 'La parte è scritta per uno strumento traspositore: vengono usate le altezze scritte.',
+            });
+          }
+          break;
+        }
+        case 'note': {
+          if (child(el, 'grace')) {
+            issues.add({
+              code: 'grace-notes',
+              severity: 'info',
+              message: 'Le acciaccature e gli abbellimenti non sono mostrati né valutati.',
+              measures: [measureNo],
+            });
+            break;
+          }
+          if (child(el, 'cue')) break;
+          const duration = num(child(el, 'duration'), 0) / divisions;
+          const isChord = !!child(el, 'chord');
+          const onset = isChord ? lastOnset : pos;
+          if (!isChord) {
+            lastOnset = pos;
+            pos += duration;
+            extent = Math.max(extent, pos);
+          }
+          const restEl = child(el, 'rest');
+          const pitchEl = child(el, 'pitch');
+          if (!restEl && !pitchEl) {
+            issues.add({
+              code: 'unpitched',
+              severity: 'warning',
+              message: 'Le note senza altezza (percussioni) sono ignorate.',
+              measures: [measureNo],
+            });
+            break;
+          }
+          let pitch: Pitch | undefined;
+          if (pitchEl) {
+            const step = text(child(pitchEl, 'step')).toUpperCase() as Step;
+            const octave = num(child(pitchEl, 'octave'));
+            const alterRaw = num(child(pitchEl, 'alter'), 0);
+            if (!STEPS.includes(step) || !Number.isFinite(octave)) {
+              issues.add({
+                code: 'bad-pitch',
+                severity: 'warning',
+                message: 'Alcune note hanno un\'altezza non valida e sono state ignorate.',
+                measures: [measureNo],
+              });
+              break;
+            }
+            if (!Number.isInteger(alterRaw)) {
+              issues.add({
+                code: 'microtones',
+                severity: 'warning',
+                message: 'Le alterazioni microtonali sono arrotondate al semitono più vicino.',
+                measures: [measureNo],
+              });
+            }
+            pitch = { step, alter: Math.max(-2, Math.min(2, Math.round(alterRaw))), octave: Math.round(octave) };
+          }
+          const tieTypes = [
+            ...children(el, 'tie').map((t) => t.getAttribute('type')),
+            ...children(el, 'notations').flatMap((n) => children(n, 'tied').map((t) => t.getAttribute('type'))),
+          ];
+          const typeText = text(child(el, 'type')) as NoteType;
+          const tm = child(el, 'time-modification');
+          let tuplet: RawNote['tuplet'];
+          if (tm) {
+            const actual = num(child(tm, 'actual-notes'));
+            const normal = num(child(tm, 'normal-notes'));
+            if (actual > 0 && normal > 0) tuplet = { actual, normal };
+            issues.add({
+              code: 'tuplets',
+              severity: 'info',
+              message: 'Il brano contiene gruppi irregolari (es. terzine): sono valutati correttamente, ma la loro grafia sullo spartito può risultare semplificata.',
+            });
+          }
+          let fingering: number | undefined;
+          for (const notations of children(el, 'notations')) {
+            for (const technical of children(notations, 'technical')) {
+              const f = parseInt(text(child(technical, 'fingering')), 10);
+              if (f >= 1 && f <= 5) fingering = f;
+            }
+          }
+          part.notes.push({
+            partIndex: index,
+            measureIndex,
+            localStaff: Math.max(1, Math.round(num(child(el, 'staff'), 1))),
+            voice: Math.max(1, Math.round(num(child(el, 'voice'), 1))),
+            rel: onset,
+            duration,
+            rest: !!restEl,
+            pitch: restEl ? undefined : pitch,
+            tieStart: !restEl && tieTypes.includes('start'),
+            tieStop: !restEl && tieTypes.includes('stop'),
+            type: NOTE_TYPES.includes(typeText) ? typeText : undefined,
+            dots: children(el, 'dot').length,
+            fingering,
+            tuplet,
+          });
+          break;
+        }
+        case 'backup':
+          pos = Math.max(0, pos - num(child(el, 'duration'), 0) / divisions);
+          break;
+        case 'forward':
+          pos += num(child(el, 'duration'), 0) / divisions;
+          extent = Math.max(extent, pos);
+          break;
+        case 'barline': {
+          if (child(el, 'repeat')) {
+            issues.add({
+              code: 'repeats',
+              severity: 'sequence',
+              message: 'Il brano contiene ritornelli, che Piano Percorso non esegue: le battute vengono proposte una sola volta, nell\'ordine in cui sono scritte.',
+              measures: [measureNo],
+            });
+          }
+          if (child(el, 'ending')) {
+            issues.add({
+              code: 'endings',
+              severity: 'sequence',
+              message: 'Il brano contiene finali alternativi (prima e seconda volta), che non sono gestiti: verrebbero suonati entrambi di seguito.',
+              measures: [measureNo],
+            });
+          }
+          break;
+        }
+        case 'direction': {
+          readTempo(el, header, issues, measureNo, index);
+          const hasJumpSign = children(el, 'direction-type').some((dt) => child(dt, 'segno') || child(dt, 'coda'));
+          const words = children(el, 'direction-type')
+            .flatMap((dt) => children(dt, 'words'))
+            .map((w) => text(w))
+            .join(' ');
+          const sound = child(el, 'sound');
+          const soundJump =
+            !!sound &&
+            ['dacapo', 'dalsegno', 'segno', 'coda', 'tocoda', 'fine'].some((a) => sound.hasAttribute(a));
+          if (hasJumpSign || soundJump || JUMP_WORDS.test(words)) {
+            issues.add({
+              code: 'jumps',
+              severity: 'sequence',
+              message: 'Il brano contiene salti (D.C., D.S., Segno, Coda o Fine), che non sono gestiti: l\'ordine di esecuzione reale è diverso da quello scritto.',
+              measures: [measureNo],
+            });
+          }
+          break;
+        }
+        case 'sound':
+          readTempo(el, header, issues, measureNo, index);
+          break;
+        default:
+          break;
+      }
+    }
+    raw.extent = extent;
+    part.measures.push(raw);
+  });
+  return part;
+}
+
+function readTempo(
+  el: Element,
+  header: { tempo?: number },
+  issues: IssueBag,
+  measureNo: number,
+  partIndex: number,
+): void {
+  let bpm: number | undefined;
+  const sound = el.tagName === 'sound' ? el : child(el, 'sound');
+  const t = sound ? parseFloat(sound.getAttribute('tempo') ?? '') : NaN;
+  if (Number.isFinite(t) && t > 0) bpm = t;
+  if (bpm === undefined && el.tagName === 'direction') {
+    for (const dt of children(el, 'direction-type')) {
+      const metro = child(dt, 'metronome');
+      if (!metro) continue;
+      const perMinute = parseFloat(text(child(metro, 'per-minute')));
+      const unit = text(child(metro, 'beat-unit'));
+      const dotted = !!child(metro, 'beat-unit-dot');
+      const unitBeats: Record<string, number> = { whole: 4, half: 2, quarter: 1, eighth: 0.5, '16th': 0.25 };
+      if (Number.isFinite(perMinute) && unitBeats[unit]) {
+        bpm = perMinute * unitBeats[unit] * (dotted ? 1.5 : 1);
+      }
+    }
+  }
+  if (bpm === undefined) return;
+  if (header.tempo === undefined) header.tempo = bpm;
+  else if (partIndex === 0 && Math.abs(header.tempo - bpm) > 0.5) {
+    issues.add({
+      code: 'tempo-change',
+      severity: 'info',
+      message: 'Il brano cambia velocità durante l\'esecuzione: nella pratica viene usato un unico tempo, che scegli tu.',
+      measures: [measureNo],
+    });
+  }
+}
+
+/**
+ * Collega le legature di valore: la nota di arrivo non è un nuovo attacco e la sua
+ * durata viene sommata a quella della nota di partenza.
+ */
+function resolveTies(notes: ScoreNote[], issues: IssueBag, measures: Measure[]): void {
+  // Per ogni altezza e pentagramma: nota (radice della catena) che termina a un dato istante.
+  const open = new Map<string, { root: ScoreNote; end: number }>();
+  const key = (n: ScoreNote) => `${n.staff}:${n.midi}`;
+  for (const n of notes) {
+    if (n.rest || n.midi === undefined) continue;
+    const k = key(n);
+    const pending = open.get(k);
+    if (n.tieStop) {
+      if (pending && Math.abs(pending.end - n.onset) < 1e-4) {
+        pending.root.soundingDuration = snap(pending.root.soundingDuration + n.duration);
+        if (n.tieStart) pending.end = snap(n.onset + n.duration);
+        else open.delete(k);
+        continue;
+      }
+      // Legatura senza nota di partenza: la tratto come un attacco normale.
+      n.tieStop = false;
+      issues.add({
+        code: 'orphan-tie',
+        severity: 'warning',
+        message: 'Alcune legature di valore non hanno una nota di partenza corrispondente: quelle note sono trattate come attacchi normali.',
+        measures: [measures[n.measureIndex]?.number ?? n.measureIndex + 1],
+      });
+    }
+    if (n.tieStart) open.set(k, { root: n, end: snap(n.onset + n.duration) });
+    else open.delete(k);
+  }
+  // Legature rimaste aperte: nessun effetto sulla valutazione.
+  for (const n of notes) {
+    if (!n.tieStart || n.rest) continue;
+    const end = snap(n.onset + n.duration);
+    const hasContinuation = notes.some(
+      (o) => o.tieStop && o.midi === n.midi && o.staff === n.staff && Math.abs(o.onset - end) < 1e-4,
+    );
+    if (!hasContinuation) n.tieStart = false;
+  }
+}

@@ -1,0 +1,59 @@
+import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import type {
+  AttemptRecord,
+  ImportedPiece,
+  InstrumentProfile,
+  LearnerProfile,
+  LessonProgress,
+  PieceProgress,
+} from './types';
+
+export const DB_NAME = 'piano-percorso';
+/** Versione degli archivi IndexedDB (distinta dalla versione del formato di esportazione). */
+export const DB_VERSION = 1;
+
+export interface PianoDb extends DBSchema {
+  profiles: { key: string; value: LearnerProfile };
+  instruments: { key: string; value: InstrumentProfile; indexes: { byProfile: string } };
+  lessonProgress: { key: [string, string]; value: LessonProgress; indexes: { byProfile: string } };
+  pieceProgress: { key: [string, string]; value: PieceProgress; indexes: { byProfile: string } };
+  attempts: { key: string; value: AttemptRecord; indexes: { byProfile: string } };
+  importedPieces: { key: string; value: ImportedPiece; indexes: { byProfile: string } };
+  meta: { key: string; value: unknown };
+}
+
+export type PianoDatabase = IDBPDatabase<PianoDb>;
+
+export const STORE_NAMES = [
+  'profiles',
+  'instruments',
+  'lessonProgress',
+  'pieceProgress',
+  'attempts',
+  'importedPieces',
+  'meta',
+] as const;
+
+export function openPianoDb(name: string = DB_NAME): Promise<PianoDatabase> {
+  return openDB<PianoDb>(name, DB_VERSION, {
+    upgrade(db) {
+      if (!db.objectStoreNames.contains('profiles')) db.createObjectStore('profiles', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('instruments')) {
+        db.createObjectStore('instruments', { keyPath: 'id' }).createIndex('byProfile', 'profileId');
+      }
+      if (!db.objectStoreNames.contains('lessonProgress')) {
+        db.createObjectStore('lessonProgress', { keyPath: ['profileId', 'lessonId'] }).createIndex('byProfile', 'profileId');
+      }
+      if (!db.objectStoreNames.contains('pieceProgress')) {
+        db.createObjectStore('pieceProgress', { keyPath: ['profileId', 'pieceId'] }).createIndex('byProfile', 'profileId');
+      }
+      if (!db.objectStoreNames.contains('attempts')) {
+        db.createObjectStore('attempts', { keyPath: 'id' }).createIndex('byProfile', 'profileId');
+      }
+      if (!db.objectStoreNames.contains('importedPieces')) {
+        db.createObjectStore('importedPieces', { keyPath: 'id' }).createIndex('byProfile', 'profileId');
+      }
+      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
+    },
+  });
+}
