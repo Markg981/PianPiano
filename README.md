@@ -1,4 +1,4 @@
-# Piano Percorso
+# Pianova
 
 App web per imparare a suonare la tastiera e il pianoforte: profilo, valutazione iniziale
 facoltativa, lezioni progressive, libreria di brani, import di file propri e una schermata

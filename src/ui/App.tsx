@@ -71,7 +71,7 @@ export function App() {
         <div className="banner error" role="alert">
           <h1>Non riesco ad aprire l'archivio locale</h1>
           <p>
-            Piano Percorso salva profili e progressi in questo browser (IndexedDB). Controlla che la navigazione privata non
+            Pianova salva profili e progressi in questo browser (IndexedDB). Controlla che la navigazione privata non
             blocchi il salvataggio e ricarica la pagina.
           </p>
           <p className="small muted">Dettaglio tecnico: {error}</p>
@@ -95,7 +95,7 @@ export function App() {
             <i />
             <i />
           </span>
-          Piano Percorso
+          Pianova
         </div>
         {!onboarding && (
           <>

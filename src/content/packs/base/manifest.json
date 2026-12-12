@@ -1,15 +1,15 @@
 {
-  "format": "piano-percorso-pack",
+  "format": "pianova-pack",
   "version": 1,
   "id": "base",
   "name": "Pacchetto base",
-  "description": "Studi originali e melodie di pubblico dominio in arrangiamenti elementari scritti per Piano Percorso.",
+  "description": "Studi originali e melodie di pubblico dominio in arrangiamenti elementari scritti per Pianova.",
   "pieces": [
     {
       "id": "studio-prova",
       "file": "studio-prova.musicxml",
       "title": "Studio di prova: pausa, ribattuto e accordo",
-      "author": "Piano Percorso",
+      "author": "Pianova",
       "level": 1,
       "skills": [
         "ribattuti",
@@ -19,7 +19,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Piano Percorso.",
+      "arrangement": "Composizione originale di Pianova.",
       "description": "Il brano di prova dell'app: in otto battute contiene una pausa, una nota ribattuta, un accordo e una legatura di valore.",
       "handsVerified": true
     },
@@ -27,7 +27,7 @@
       "id": "tre-note",
       "file": "tre-note.musicxml",
       "title": "Tre note",
-      "author": "Piano Percorso",
+      "author": "Pianova",
       "level": 1,
       "skills": [
         "note-vicine",
@@ -36,7 +36,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Piano Percorso.",
+      "arrangement": "Composizione originale di Pianova.",
       "description": "Solo Do, Re e Mi con le prime tre dita della mano destra.",
       "handsVerified": true
     },
@@ -44,7 +44,7 @@
       "id": "cinque-dita",
       "file": "cinque-dita.musicxml",
       "title": "Cinque dita",
-      "author": "Piano Percorso",
+      "author": "Pianova",
       "level": 1,
       "skills": [
         "note-vicine",
@@ -52,7 +52,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Piano Percorso.",
+      "arrangement": "Composizione originale di Pianova.",
       "description": "La mano destra resta ferma su Do–Sol: un dito per tasto.",
       "handsVerified": true
     },
@@ -60,7 +60,7 @@
       "id": "passi-sinistra",
       "file": "passi-sinistra.musicxml",
       "title": "Passi della sinistra",
-      "author": "Piano Percorso",
+      "author": "Pianova",
       "level": 2,
       "skills": [
         "mano-sinistra",
@@ -69,7 +69,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Piano Percorso.",
+      "arrangement": "Composizione originale di Pianova.",
       "description": "Lo stesso lavoro delle cinque dita, affidato alla mano sinistra in chiave di basso.",
       "handsVerified": true
     },
@@ -77,7 +77,7 @@
       "id": "battiti-silenzi",
       "file": "battiti-silenzi.musicxml",
       "title": "Battiti e silenzi",
-      "author": "Piano Percorso",
+      "author": "Pianova",
       "level": 2,
       "skills": [
         "pause",
@@ -87,7 +87,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Piano Percorso.",
+      "arrangement": "Composizione originale di Pianova.",
       "description": "Poche note e molto ritmo: semiminime, crome, una minima col punto e pause da contare.",
       "handsVerified": true
     },
@@ -104,7 +104,7 @@
       ],
       "source": "Canto di strada inglese del Settecento (\"Hot Cross Buns\"), tramandato oralmente.",
       "license": "Pubblico dominio: melodia tradizionale anonima, stampata già nel XVIII secolo.",
-      "arrangement": "Arrangiamento elementare scritto per Piano Percorso a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Arrangiamento elementare scritto per Pianova a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
       "description": "Tre note che scendono: il primo brano vero per molte persone.",
       "handsVerified": true
     },
@@ -120,7 +120,7 @@
       ],
       "source": "Canzone per bambini statunitense dell'Ottocento (\"Mary Had a Little Lamb\"), versi di Sarah Josepha Hale (1830).",
       "license": "Pubblico dominio: melodia e versi pubblicati nella prima metà dell'Ottocento.",
-      "arrangement": "Arrangiamento elementare scritto per Piano Percorso a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Arrangiamento elementare scritto per Pianova a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
       "description": "Do, Re, Mi e un salto al Sol, con molte note ribattute.",
       "handsVerified": true
     },
@@ -137,7 +137,7 @@
       ],
       "source": "Canone popolare francese (\"Frère Jacques\"), attestato nel Settecento.",
       "license": "Pubblico dominio: melodia tradizionale anonima del XVIII secolo.",
-      "arrangement": "Arrangiamento elementare scritto per Piano Percorso a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Arrangiamento elementare scritto per Pianova a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
       "description": "Mano destra sola, con crome e un salto sotto il Do centrale.",
       "handsVerified": true
     },
@@ -145,7 +145,7 @@
       "id": "due-mani-a-turno",
       "file": "due-mani-a-turno.musicxml",
       "title": "Due mani, a turno",
-      "author": "Piano Percorso",
+      "author": "Pianova",
       "level": 3,
       "skills": [
         "due-mani",
@@ -154,7 +154,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Piano Percorso.",
+      "arrangement": "Composizione originale di Pianova.",
       "description": "Prima una mano e poi l'altra, e solo alla fine tutte e due insieme.",
       "handsVerified": true
     },
@@ -170,7 +170,7 @@
       ],
       "source": "Canzone popolare francese del Settecento (\"Au clair de la lune\").",
       "license": "Pubblico dominio: melodia tradizionale anonima del XVIII secolo.",
-      "arrangement": "Arrangiamento elementare scritto per Piano Percorso a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Arrangiamento elementare scritto per Pianova a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
       "description": "Melodia a destra, note lunghe a sinistra: Do e Sol.",
       "handsVerified": true
     },
@@ -187,7 +187,7 @@
       ],
       "source": "Tema del finale della Sinfonia n. 9 op. 125 (1824).",
       "license": "Pubblico dominio: l'autore è morto nel 1827.",
-      "arrangement": "Riduzione elementare in Do maggiore scritta per Piano Percorso dal solo tema; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Riduzione elementare in Do maggiore scritta per Pianova dal solo tema; nessuna edizione moderna è stata copiata.",
       "description": "Il tema dell'Inno alla gioia nella posizione delle cinque dita, con il basso su Do e Sol.",
       "handsVerified": true
     },
@@ -204,7 +204,7 @@
       ],
       "source": "Melodia francese \"Ah! vous dirai-je, maman\", pubblicata nel 1761 (nota anche come \"Brilla brilla la stellina\").",
       "license": "Pubblico dominio: melodia anonima del XVIII secolo.",
-      "arrangement": "Arrangiamento elementare scritto per Piano Percorso a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Arrangiamento elementare scritto per Pianova a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
       "description": "Dodici battute con un salto di quinta in apertura e un basso che cambia a metà battuta.",
       "handsVerified": true
     },
@@ -212,7 +212,7 @@
       "id": "primi-accordi",
       "file": "primi-accordi.musicxml",
       "title": "Primi accordi",
-      "author": "Piano Percorso",
+      "author": "Pianova",
       "level": 4,
       "skills": [
         "accordi",
@@ -220,7 +220,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Piano Percorso.",
+      "arrangement": "Composizione originale di Pianova.",
       "description": "La sinistra tiene tre accordi (Do, Fa, Sol) mentre la destra canta.",
       "handsVerified": true
     },
@@ -239,7 +239,7 @@
       ],
       "source": "Ritornello di \"The One Horse Open Sleigh\" (1857), oggi noto come \"Jingle Bells\".",
       "license": "Pubblico dominio: pubblicato nel 1857, l'autore è morto nel 1893.",
-      "arrangement": "Arrangiamento elementare del solo ritornello scritto per Piano Percorso; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Arrangiamento elementare del solo ritornello scritto per Pianova; nessuna edizione moderna è stata copiata.",
       "description": "Il ritornello con accordi tenuti alla sinistra: sedici battute per chiudere il percorso base.",
       "handsVerified": true
     }

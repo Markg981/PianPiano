@@ -1,8 +1,8 @@
 {
-  "name": "piano-percorso",
+  "name": "pianova",
   "private": true,
   "version": "0.1.0",
-  "description": "Piano Percorso — imparare tastiera e pianoforte con una tastiera MIDI (MVP locale, senza backend).",
+  "description": "Pianova — imparare tastiera e pianoforte con una tastiera MIDI (MVP locale, senza backend).",
   "type": "module",
   "scripts": {
     "dev": "vite",

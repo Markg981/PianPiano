@@ -89,7 +89,7 @@ export function Onboarding() {
 
   return (
     <div className="stack">
-      <h1>Benvenuto in Piano Percorso</h1>
+      <h1>Benvenuto in Pianova</h1>
       <ol className="stepper" aria-label="Passi della configurazione">
         <li aria-current={step === 1 ? 'step' : undefined} className={step > 1 ? 'done' : undefined}>
           1 · Profilo

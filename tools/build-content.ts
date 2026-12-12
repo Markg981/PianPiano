@@ -23,7 +23,7 @@ const manifest: PackManifest = {
   version: PACK_VERSION,
   id: 'base',
   name: 'Pacchetto base',
-  description: 'Studi originali e melodie di pubblico dominio in arrangiamenti elementari scritti per Piano Percorso.',
+  description: 'Studi originali e melodie di pubblico dominio in arrangiamenti elementari scritti per Pianova.',
   pieces: [],
 };
 

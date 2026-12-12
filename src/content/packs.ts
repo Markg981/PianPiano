@@ -9,7 +9,7 @@ import { durationSeconds, hasBothHands } from '../music/timeline';
  * importatore usato per i file dell'utente.
  */
 
-export const PACK_FORMAT = 'piano-percorso-pack';
+export const PACK_FORMAT = 'pianova-pack';
 export const PACK_VERSION = 1;
 
 export interface PackPieceEntry {

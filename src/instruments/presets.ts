@@ -45,7 +45,7 @@ const YAMAHA_PSR_E383_GUIDE: ConnectionGuide = {
     'Procurati un cavo USB di tipo A-B (quello "da stampante"), lungo meno di 3 metri e adatto ai dati: il cavo non è incluso con lo strumento.',
     'Collega il cavo prima alla presa [USB TO HOST] sul retro della tastiera, poi al computer.',
     'Accendi la tastiera. Per il MIDI non serve installare alcun driver: bastano quelli standard di Windows o macOS.',
-    'Apri Piano Percorso in Chrome o Edge, premi "Cerca la tastiera" e consenti l\'uso dei dispositivi MIDI.',
+    'Apri Pianova in Chrome o Edge, premi "Cerca la tastiera" e consenti l\'uso dei dispositivi MIDI.',
     'Scegli la porta nell\'elenco e premi un tasto: l\'app mostra nota e numero MIDI ricevuti.',
   ],
   facts: [

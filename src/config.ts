@@ -80,8 +80,8 @@ export const SESSION_DEFAULTS = {
 } as const;
 
 export const APP_INFO = {
-  name: 'Piano Percorso',
+  name: 'Pianova',
   /** Versione dello schema dei dati locali (IndexedDB + file di esportazione). */
   schemaVersion: 1,
-  exportFormat: 'piano-percorso-export',
+  exportFormat: 'pianova-export',
 } as const;

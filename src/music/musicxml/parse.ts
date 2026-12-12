@@ -591,7 +591,7 @@ function readPart(
             issues.add({
               code: 'repeats',
               severity: 'sequence',
-              message: 'Il brano contiene ritornelli, che Piano Percorso non esegue: le battute vengono proposte una sola volta, nell\'ordine in cui sono scritte.',
+              message: 'Il brano contiene ritornelli, che Pianova non esegue: le battute vengono proposte una sola volta, nell\'ordine in cui sono scritte.',
               measures: [measureNo],
             });
           }

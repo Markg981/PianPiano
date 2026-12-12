@@ -14,7 +14,7 @@ export interface PieceSource {
   /** 1 = primissimi passi … 5 = fine del percorso base. */
   level: 1 | 2 | 3 | 4 | 5;
   skills: string[];
-  /** Autore della melodia o "Piano Percorso" per gli studi originali. */
+  /** Autore della melodia o "Pianova" per gli studi originali. */
   author: string;
   /** Da dove viene la melodia. */
   source: string;
@@ -26,11 +26,11 @@ export interface PieceSource {
   spec: PieceSpec;
 }
 
-const ORIGINAL_AUTHOR = 'Piano Percorso';
+const ORIGINAL_AUTHOR = 'Pianova';
 const ORIGINAL_SOURCE = 'Studio originale scritto per questa app.';
 const ORIGINAL_LICENSE = 'Originale del progetto, messo a disposizione con licenza CC0 1.0.';
-const ORIGINAL_ARR = 'Composizione originale di Piano Percorso.';
-const OWN_ARR = 'Arrangiamento elementare scritto per Piano Percorso a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.';
+const ORIGINAL_ARR = 'Composizione originale di Pianova.';
+const OWN_ARR = 'Arrangiamento elementare scritto per Pianova a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.';
 
 export const PIECE_SOURCES: PieceSource[] = [
   {
@@ -202,7 +202,7 @@ export const PIECE_SOURCES: PieceSource[] = [
     author: 'Ludwig van Beethoven',
     source: 'Tema del finale della Sinfonia n. 9 op. 125 (1824).',
     license: 'Pubblico dominio: l\'autore è morto nel 1827.',
-    arrangement: 'Riduzione elementare in Do maggiore scritta per Piano Percorso dal solo tema; nessuna edizione moderna è stata copiata.',
+    arrangement: 'Riduzione elementare in Do maggiore scritta per Pianova dal solo tema; nessuna edizione moderna è stata copiata.',
     description: 'Il tema dell\'Inno alla gioia nella posizione delle cinque dita, con il basso su Do e Sol.',
     spec: {
       title: 'Inno alla gioia',
@@ -253,7 +253,7 @@ export const PIECE_SOURCES: PieceSource[] = [
     author: 'James Lord Pierpont',
     source: 'Ritornello di "The One Horse Open Sleigh" (1857), oggi noto come "Jingle Bells".',
     license: 'Pubblico dominio: pubblicato nel 1857, l\'autore è morto nel 1893.',
-    arrangement: 'Arrangiamento elementare del solo ritornello scritto per Piano Percorso; nessuna edizione moderna è stata copiata.',
+    arrangement: 'Arrangiamento elementare del solo ritornello scritto per Pianova; nessuna edizione moderna è stata copiata.',
     description: 'Il ritornello con accordi tenuti alla sinistra: sedici battute per chiudere il percorso base.',
     spec: {
       title: 'Jingle Bells (ritornello)',

@@ -8,7 +8,7 @@ import type {
   PieceProgress,
 } from './types';
 
-export const DB_NAME = 'piano-percorso';
+export const DB_NAME = 'pianova';
 /** Versione degli archivi IndexedDB (distinta dalla versione del formato di esportazione). */
 export const DB_VERSION = 1;
 

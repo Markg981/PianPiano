@@ -85,7 +85,7 @@ export function scoreToMusicXml(score: Score): string {
   out.push(`  <work><work-title>${esc(score.title)}</work-title></work>`);
   out.push('  <identification>');
   if (score.composer) out.push(`    <creator type="composer">${esc(score.composer)}</creator>`);
-  out.push('    <encoding><software>Piano Percorso</software></encoding>');
+  out.push('    <encoding><software>Pianova</software></encoding>');
   out.push('  </identification>');
   out.push('  <part-list><score-part id="P1"><part-name>Pianoforte</part-name></score-part></part-list>');
   out.push('  <part id="P1">');

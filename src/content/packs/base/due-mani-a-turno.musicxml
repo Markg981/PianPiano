@@ -3,8 +3,8 @@
 <score-partwise version="3.1">
   <work><work-title>Due mani, a turno</work-title></work>
   <identification>
-    <creator type="composer">Piano Percorso</creator>
-    <encoding><software>Piano Percorso</software></encoding>
+    <creator type="composer">Pianova</creator>
+    <encoding><software>Pianova</software></encoding>
   </identification>
   <part-list><score-part id="P1"><part-name>Pianoforte</part-name></score-part></part-list>
   <part id="P1">

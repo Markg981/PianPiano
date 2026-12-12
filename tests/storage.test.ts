@@ -332,7 +332,7 @@ describe('esportazione e ripristino dei dati locali', () => {
   it('un\'esportazione passa per JSON e si ripristina identica in un archivio vuoto', async () => {
     const { repo } = await populated();
     const backup = await exportBackup(repo, new Date('2026-12-12T10:00:00Z'));
-    expect(backup).toMatchObject({ format: 'piano-percorso-export', schemaVersion: 1, exportedAt: '2026-12-12T10:00:00.000Z' });
+    expect(backup).toMatchObject({ format: 'pianova-export', schemaVersion: 1, exportedAt: '2026-12-12T10:00:00.000Z' });
     const parsed = parseBackupText(JSON.stringify(backup));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
@@ -343,7 +343,7 @@ describe('esportazione e ripristino dei dati locali', () => {
     // Lo spartito importato è ancora utilizzabile dal motore dopo il giro in JSON.
     const [restored] = await target.listImported(parsed.data.profiles[0].id);
     expect(buildSteps(restored.score).map((s) => s.midis)).toEqual(buildSteps(testPiece()).map((s) => s.midis));
-    expect(backupFileName(new Date('2026-12-12T10:00:00Z'))).toBe('piano-percorso-2026-12-12.json');
+    expect(backupFileName(new Date('2026-12-12T10:00:00Z'))).toBe('pianova-2026-12-12.json');
   });
 
   it('"sostituisci" elimina i dati presenti, "unisci" li conserva', async () => {

@@ -37,9 +37,9 @@ const SECTIONS = ['profiles', 'instruments', 'lessonProgress', 'pieceProgress', 
  */
 export function validateBackup(input: unknown): BackupValidation {
   const errors: string[] = [];
-  if (!isObj(input)) return { ok: false, errors: ['Il file non contiene un archivio di Piano Percorso.'] };
+  if (!isObj(input)) return { ok: false, errors: ['Il file non contiene un archivio di Pianova.'] };
   if (input.format !== APP_INFO.exportFormat) {
-    return { ok: false, errors: ['Il file non è un\'esportazione di Piano Percorso (campo "format" mancante o diverso).'] };
+    return { ok: false, errors: ['Il file non è un\'esportazione di Pianova (campo "format" mancante o diverso).'] };
   }
   if (!isNum(input.schemaVersion) || !Number.isInteger(input.schemaVersion)) {
     return { ok: false, errors: ['Manca la versione dello schema ("schemaVersion").'] };
@@ -142,5 +142,5 @@ export async function restoreBackup(repo: Repository, data: BackupData, mode: 'r
 
 export function backupFileName(now = new Date()): string {
   const d = now.toISOString().slice(0, 10);
-  return `piano-percorso-${d}.json`;
+  return `pianova-${d}.json`;
 }

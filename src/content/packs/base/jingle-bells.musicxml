@@ -4,7 +4,7 @@
   <work><work-title>Jingle Bells (ritornello)</work-title></work>
   <identification>
     <creator type="composer">James Lord Pierpont</creator>
-    <encoding><software>Piano Percorso</software></encoding>
+    <encoding><software>Pianova</software></encoding>
   </identification>
   <part-list><score-part id="P1"><part-name>Pianoforte</part-name></score-part></part-list>
   <part id="P1">
