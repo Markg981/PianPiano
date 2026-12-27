@@ -66,6 +66,40 @@ export interface Measure {
   /** Lunghezza effettiva in battiti. */
   length: number;
   timeSig: { beats: number; beatType: number };
+  /**
+   * Solo nei brani con ritornelli, che il modello tiene già svolti nell'ordine in cui si suonano:
+   * posizione di questa battuta nello spartito scritto (0-based).
+   */
+  written?: number;
+  /** Quale passaggio è, quando la battuta scritta si suona più di una volta (2 = seconda volta). */
+  pass?: number;
+}
+
+/** Segni di forma di una battuta scritta: ritornelli, finali alternativi, «Fine» e «D.C. al Fine». */
+export interface FormMark {
+  /** Stanghetta di inizio ritornello all'inizio della battuta. */
+  repeatStart?: boolean;
+  /** Stanghetta di fine ritornello alla fine della battuta: quante volte si suona il tratto (di solito 2). */
+  repeatEnd?: number;
+  /** La battuta sta sotto un finale alternativo: a quali passaggi appartiene (es. [1] oppure [2]). */
+  ending?: number[];
+  /** Qui si apre la parentesi del finale. */
+  endingOpen?: boolean;
+  /** Qui si chiude: «stop» con la stanghetta scesa, «discontinue» lasciata aperta (ultimo finale). */
+  endingClose?: 'stop' | 'discontinue';
+  /** «Fine» alla fine della battuta: dopo il Da Capo si finisce qui. */
+  fine?: boolean;
+  /** «D.C.» alla fine della battuta: si riparte dall'inizio (senza rifare i ritornelli). */
+  dacapo?: boolean;
+}
+
+export type DynamicLevel = 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff';
+export const DYNAMIC_LEVELS: readonly DynamicLevel[] = ['pp', 'p', 'mp', 'mf', 'f', 'ff'];
+
+/** Dinamica scritta: i segni (p, f…) e le forcelle di crescendo e diminuendo. Posizioni in battiti. */
+export interface ScoreDynamics {
+  marks: Array<{ onset: number; level: DynamicLevel }>;
+  hairpins: Array<{ start: number; end: number; kind: 'cresc' | 'dim' }>;
 }
 
 export interface StaffInfo {
@@ -125,6 +159,13 @@ export interface Score {
   notated?: boolean;
   /** Semitoni di trasposizione applicati rispetto all'originale. */
   transposedBy: number;
+  /**
+   * Presente solo se il brano scritto contiene ritornelli o un Da Capo: un segno per ogni battuta
+   * scritta. `measures` e `notes` sono già svolti; questo serve a ridisegnare lo spartito com'è scritto.
+   */
+  form?: { marks: FormMark[] };
+  /** Segni di dinamica, se lo spartito ne ha. */
+  dynamics?: ScoreDynamics;
 }
 
 /** Un punto della pratica: un insieme di note da attaccare insieme, oppure una pausa. */

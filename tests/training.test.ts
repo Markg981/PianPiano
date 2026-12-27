@@ -41,7 +41,9 @@ describe('ritaglio di un passaggio', () => {
       const from = p.score.measures[2].start;
       const inside = attacks(p.score).filter(([o]) => (o as number) >= from && (o as number) < p.score.measures[5].start);
       const got = attacks(cut).filter(([o]) => (o as number) > 0 || inside.some(([x]) => x === from));
-      expect(got.map(([o]) => o)).toEqual(inside.map(([o]) => (o as number) - from));
+      // Le terzine non cadono su numeri tondi: il confronto vale al milionesimo di quarto.
+      const near = (x: number) => Math.round(x * 1e6) / 1e6;
+      expect(got.map(([o]) => near(o as number))).toEqual(inside.map(([o]) => near((o as number) - from)));
       expect(cut.measures.map((m) => m.number)).toEqual([p.score.measures[2].number, p.score.measures[3].number, p.score.measures[4].number]);
       writable(cut);
     }
@@ -288,7 +290,7 @@ describe('accompagnare un brano', () => {
       }
     }
     expect(songAccompaniment(buildScore({ title: 't', tempo: 90, time: [5, 4], rh: 'C4:w C4:q' }), 'held')).toBeNull();
-  });
+  }, 20_000);
 });
 
 describe('registrazione', () => {

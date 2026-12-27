@@ -7,6 +7,7 @@ import { formatDate, plural, tone } from '../labels';
 import { DailyCard } from '../components/DailyCard';
 import { LevelBrief } from '../components/Levels';
 import { MilestonesBrief } from '../components/Milestones';
+import { WeekCard } from '../components/WeekCard';
 import { useApp } from '../state';
 import { tr } from '../../i18n';
 
@@ -60,6 +61,8 @@ export function Dashboard() {
 
       <DailyCard lesson={lesson} />
 
+      <WeekCard />
+
       <LevelBrief onOpen={() => navigate({ name: 'lessons' })} />
 
       <section className="card" aria-labelledby="next-lesson">
@@ -83,7 +86,7 @@ export function Dashboard() {
           </>
         ) : (
           <>
-            <h2 id="next-lesson">{tr('Hai completato tutte le lezioni del percorso base')}</h2>
+            <h2 id="next-lesson">{tr('Hai completato tutte le lezioni del corso')}</h2>
             <p>{tr('Puoi ripassare una lezione, oppure scegliere un brano dalla libreria e portarlo «A tempo».')}</p>
             <div className="row">
               <button type="button" className="btn primary" onClick={() => navigate({ name: 'library' })}>

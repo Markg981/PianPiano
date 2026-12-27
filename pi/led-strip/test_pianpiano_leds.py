@@ -119,6 +119,10 @@ class Access(unittest.IsolatedAsyncioTestCase):
         for no in ("https://esempio.it", "http://localhost.esempio.it", "http://192.168.1.20:5173", "null", ""):
             self.assertFalse(p.origin_allowed(no), no)
         self.assertTrue(p.origin_allowed("http://192.168.1.20:5173", ["http://192.168.1.20:5173"]))
+        online = p.origins_from(" https://nome.github.io/  altro ")
+        self.assertEqual(online, ["https://nome.github.io"])
+        self.assertTrue(p.origin_allowed("https://nome.github.io", online))
+        self.assertFalse(p.origin_allowed("https://nome.github.io.esempio.it", online))
 
     async def test_una_pagina_estranea_viene_rifiutata(self):
         url = await self.start()

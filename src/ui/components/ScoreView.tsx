@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
-import { cursorIndexForBeat, cursorMoves } from '../../score/cursor';
+import { cursorIndexForBeat, cursorMoves, firstVisits } from '../../score/cursor';
 import { tr } from '../../i18n';
 
 /**
@@ -8,7 +8,7 @@ import { tr } from '../../i18n';
  * ri-serializzato dal modello normalizzato: così spartito, tasti e valutazione leggono
  * la stessa versione del brano (anche dopo una trasposizione).
  *
- * Il cursore segue `beat` (posizione in quarti dall'inizio). Le posizioni del cursore
+ * Il cursore segue `beat` (posizione in quarti dall'inizio dello spartito scritto). Le posizioni del cursore
  * ("fermate") vengono raccolte una volta dopo il disegno e la posizione musicale viene
  * tradotta in indice con `cursorIndexForBeat`. Lo scorrimento avviene solo quando il
  * cursore esce dall'area visibile, mai a ogni nota.
@@ -34,6 +34,8 @@ export function ScoreView({ xml, beat, showFingering, zoom, legend = true }: Pro
   const scrollRef = useRef<HTMLDivElement>(null);
   const osmdRef = useRef<OpenSheetMusicDisplay | null>(null);
   const stopsRef = useRef<number[]>([]);
+  /** Passo del cursore per ogni fermata (con i ritornelli non coincide con la sua posizione). */
+  const stepsRef = useRef<number[]>([]);
   const indexRef = useRef(0);
   const beatRef = useRef(beat);
   const zoomRef = useRef(zoom);
@@ -67,7 +69,7 @@ export function ScoreView({ xml, beat, showFingering, zoom, legend = true }: Pro
       if (!cursor) return;
       const stops = stopsRef.current;
       if (stops.length === 0) return;
-      const targetIndex = cursorIndexForBeat(stops, target);
+      const targetIndex = stepsRef.current[cursorIndexForBeat(stops, target)] ?? 0;
       const { reset, steps } = cursorMoves(indexRef.current, targetIndex);
       if (reset || steps > 1) {
         cursor.hide();
@@ -117,9 +119,8 @@ export function ScoreView({ xml, beat, showFingering, zoom, legend = true }: Pro
           drawLyricist: false,
           drawCredits: false,
           drawFingerings: showFingering,
-          // Crome e semicrome unite dalle travature, battito per battito: il modello non le scrive nel file.
-          autoBeam: true,
-          autoBeamOptions: { beam_rests: false, beam_middle_rests_only: false, maintain_stem_directions: false },
+          // Le travature le scrive il serializzatore, battito per battito (terzine e tempi in ottavi compresi).
+          autoBeam: false,
           // Ogni battuta è numerata: i consigli dell'app parlano di «battute 3–4».
           measureNumberInterval: 1,
           cursorsOptions: [{ type: 0, color: '#1f5fbf', alpha: 0.35, follow: false }],
@@ -129,16 +130,18 @@ export function ScoreView({ xml, beat, showFingering, zoom, legend = true }: Pro
         osmd.zoom = zoomRef.current;
         osmd.render();
 
-        // Fermate del cursore, raccolte a cursore nascosto: posizione in quarti di ogni passo.
-        const stops: number[] = [];
+        // Fermate del cursore, raccolte a cursore nascosto: posizione scritta (in quarti) di ogni passo.
+        const times: number[] = [];
         const cursor = osmd.cursor;
         cursor.reset();
         let guard = 0;
-        while (!cursor.iterator.EndReached && guard++ < 20000) {
-          stops.push(cursor.iterator.currentTimeStamp.RealValue * 4);
+        while (!cursor.iterator.EndReached && guard++ < 40000) {
+          times.push(cursor.iterator.currentTimeStamp.RealValue * 4);
           cursor.next();
         }
-        stopsRef.current = stops;
+        const visits = firstVisits(times);
+        stopsRef.current = visits.stops;
+        stepsRef.current = visits.steps;
         osmdRef.current = osmd;
         place();
         setStatus('ready');
@@ -153,6 +156,7 @@ export function ScoreView({ xml, beat, showFingering, zoom, legend = true }: Pro
       cancelled = true;
       osmdRef.current = null;
       stopsRef.current = [];
+      stepsRef.current = [];
       host.innerHTML = '';
     };
   }, [xml, showFingering, place]);

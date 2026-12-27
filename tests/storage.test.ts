@@ -332,7 +332,7 @@ describe('esportazione e ripristino dei dati locali', () => {
   it('un\'esportazione passa per JSON e si ripristina identica in un archivio vuoto', async () => {
     const { repo } = await populated();
     const backup = await exportBackup(repo, new Date('2026-12-12T10:00:00Z'));
-    expect(backup).toMatchObject({ format: 'pianova-export', schemaVersion: 1, exportedAt: '2026-12-12T10:00:00.000Z' });
+    expect(backup).toMatchObject({ format: 'pianpiano-export', schemaVersion: 1, exportedAt: '2026-12-12T10:00:00.000Z' });
     const parsed = parseBackupText(JSON.stringify(backup));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;

@@ -85,6 +85,8 @@ main:focus { outline: none; }
   min-height: 50px;
 }
 .nav button:hover { background: #393235; color: #fff; }
+/* «Altro» serve solo sul telefono. */
+.nav .nav-more { display: none; }
 /* La sezione aperta è un tasto d'avorio abbassato. */
 .nav button[aria-current='page'] { background: linear-gradient(#d9d8d4, var(--ivory) 22%); color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px 0 #cfccc4; }
 .header-side .muted { color: #cfc9c6; }
@@ -319,13 +321,21 @@ table.data { border-collapse: collapse; width: 100%; }
 table.data th, table.data td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 table.data th { font-size: 0.85rem; color: var(--muted); }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-height: 480px) {
   .main { padding: 14px 10px 40px; }
   h1 { font-size: 1.35rem; }
   .app-header { position: static; padding: 0 10px; }
   .brand { padding: 10px 0 4px; }
-  .nav { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; }
-  .nav button { min-height: 44px; padding: 12px 11px 8px; white-space: nowrap; }
+  /* Sul telefono le sezioni stanno in basso, sotto il pollice. */
+  .main { padding-bottom: 110px; }
+  .app-footer { padding-bottom: 90px; }
+  .nav { position: fixed; inset: auto 0 0; z-index: 30; flex-wrap: wrap; gap: 0; background: var(--lacquer); border-top: 3px solid var(--felt); padding-bottom: env(safe-area-inset-bottom); }
+  .nav button { flex: 1 0 auto; min-height: 54px; padding: 8px 2px; font-size: min(0.78rem, 3.4vw); border-radius: 0; white-space: nowrap; }
+  .nav button[aria-current='page'] { box-shadow: inset 0 3px 0 #cfccc4; }
+  .nav .later { display: none; order: -1; flex-basis: 33%; border-bottom: 1px solid #4a4245; font-size: min(0.9rem, 4vw); }
+  .nav.open .later { display: block; }
+  .nav .nav-more { display: block; }
+  .nav .nav-more.here { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
   .header-side { order: -1; margin-left: auto; }
   .brand { order: -2; }
   .player { padding: 14px 12px; }
@@ -409,3 +419,45 @@ table.data th { font-size: 0.85rem; color: var(--muted); }
   .daily li { grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; }
 }
 .choice-note { display: block; }
+
+/* ---------- ritmo della settimana ---------- */
+.week-grid { display: grid; gap: 6px; max-width: 420px; margin-bottom: 12px; }
+.week-row { display: grid; grid-template-columns: repeat(7, 1fr) 1.2em; gap: 6px; align-items: center; }
+.week-name { text-align: center; font-size: 0.8rem; color: var(--muted); }
+.week-day { height: 30px; border-radius: 0 0 5px 5px; border: 1px solid var(--line); background: var(--ivory); display: grid; place-items: center; font-size: 0.8rem; color: var(--muted); }
+.week-day.played { background: var(--lacquer); border-color: var(--lacquer); color: var(--ivory); }
+.week-day.today { outline: 2px solid var(--felt); outline-offset: 1px; font-weight: 700; }
+.week-day.future { border-style: dashed; background: transparent; }
+.week-mark { color: var(--ok); font-weight: 700; }
+
+/* ---------- attestato ---------- */
+.certificate { border: 0; border-radius: var(--radius); padding: 16px; width: min(900px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); }
+.certificate::backdrop { background: rgb(29 25 27 / 0.6); }
+.certificate canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); margin-bottom: 12px; }
+
+.link { font: inherit; background: none; border: 0; padding: 4px; color: var(--rh); text-decoration: underline; cursor: pointer; }
+.credits a { font-weight: 600; }
+
+/* ---------- schermo intero: solo ciò che serve per suonare ---------- */
+.focus-toggle { margin-left: auto; }
+.player.focus { position: fixed; inset: 0; z-index: 40; border: 0; border-radius: 0; overflow: auto; display: flex; flex-direction: column; padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.player.focus > p, .player.focus > .legend, .player.focus > details, .player.focus .extra, .player.focus .score-note { display: none; }
+.player.focus .player-bar, .player.focus .player-controls { margin-bottom: 6px; }
+.player.focus .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.player.focus .score-wrap { flex: 1; min-height: 110px; display: flex; flex-direction: column; }
+.player.focus .score-scroll { flex: 1; max-height: none; min-height: 0; }
+.player.focus .kbd-wrap { flex: none; margin-top: auto; }
+.player.focus .kbd-stage { width: 100%; max-width: calc(44dvh * var(--kbd-ratio)) !important; }
+.player.focus.done .stage { flex: none; }
+.player.focus.done .score-scroll { max-height: 40dvh; }
+@media (max-height: 520px) {
+  .player.focus .player-controls { padding-right: 48px; flex-wrap: nowrap; }
+  .player.focus .player-controls .muted { display: none; }
+  .player.focus .seg button { min-height: 32px; padding: 4px 8px; }
+  /* Telefono di traverso: comandi e istruzioni su una riga, il resto è spartito e tasti. */
+  .player.focus .player-bar { position: absolute; right: 8px; top: 4px; margin: 0; }
+  .player.focus .player-bar .player-status { display: none; }
+  .player.focus .btn { min-height: 34px; padding: 4px 10px; }
+  .player.focus .todo { font-size: 1.05rem; min-height: 1.2em; }
+  .player.focus .feedback { font-size: 0.875rem; min-height: 1.3em; margin-top: -4px; }
+}

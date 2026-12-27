@@ -1,5 +1,5 @@
 {
-  "format": "pianova-pack",
+  "format": "pianpiano-pack",
   "version": 1,
   "id": "base",
   "name": "Pacchetto base",
@@ -623,6 +623,641 @@
       "license": "Pubblico dominio: Beethoven è morto nel 1827.",
       "arrangement": "Le prime otto battute nella scrittura originale: una mano dopo l’altra, senza note aggiunte né tolte.",
       "description": "Il tema che tutti riconoscono, in tre ottavi: semicrome, il Re diesis e il Sol diesis. Si impara lentamente, una frase alla volta. Il metronomo batte le crome: tre per battuta.",
+      "handsVerified": true
+    },
+    {
+      "id": "il-mulino",
+      "file": "il-mulino.musicxml",
+      "title": "Il mulino",
+      "author": "PianPiano",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "semicrome",
+        "accordi"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Semicrome che girano come la ruota di un mulino: prima le suona la destra sopra due accordi, poi passano alla sinistra. Quattro note per battito, uguali e leggere.",
+      "handsVerified": true
+    },
+    {
+      "id": "marcia-col-punto",
+      "file": "marcia-col-punto.musicxml",
+      "title": "Marcia col punto",
+      "author": "PianPiano",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "punto-corto"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Una marcetta tutta sul ritmo puntato, lunga e corta: la destra saltella, la sinistra segna il passo a ogni battito. A metà la mano destra sale nella posizione di Sol.",
+      "handsVerified": true
+    },
+    {
+      "id": "giga-del-sabato",
+      "file": "giga-del-sabato.musicxml",
+      "title": "Giga del sabato",
+      "author": "PianPiano",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "sei-ottavi",
+        "crome"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Una danza in sei ottavi: due battiti per battuta, tre crome per battito. La sinistra suona una nota per battito e tiene il dondolio.",
+      "handsVerified": true
+    },
+    {
+      "id": "terzine-in-barca",
+      "file": "terzine-in-barca.musicxml",
+      "title": "Terzine in barca",
+      "author": "PianPiano",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "terzine"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "La destra scioglie gli accordi di Do, Fa e Sol in terzine, come piccole onde sotto la barca; la sinistra tiene due note lunghe per battuta. Tre note uguali in ogni battito.",
+      "handsVerified": true
+    },
+    {
+      "id": "girotondo-in-re",
+      "file": "girotondo-in-re.musicxml",
+      "title": "Girotondo in Re",
+      "author": "PianPiano",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "tasti-neri",
+        "crome"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Una melodia da girotondo dentro le cinque dita di Re: il dito medio sta sempre sul Fa diesis. La sinistra accompagna con Re, Sol e La.",
+      "handsVerified": true
+    },
+    {
+      "id": "canzone-in-si-bemolle",
+      "file": "canzone-in-si-bemolle.musicxml",
+      "title": "Canzone in Si bemolle",
+      "author": "PianPiano",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "tasti-neri",
+        "accordi",
+        "legato"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Una melodia tranquilla in Si bemolle maggiore: il pollice destro sta sul Fa e sul Do, mai sui tasti neri. La sinistra accompagna con i tre accordi della tonalità, vicini tra loro.",
+      "handsVerified": true
+    },
+    {
+      "id": "danza-antica",
+      "file": "danza-antica.musicxml",
+      "title": "Danza antica",
+      "author": "PianPiano",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "minore",
+        "tre-quarti",
+        "accordi",
+        "tasti-neri",
+        "punto"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Una danza lenta in Re minore, in tre. La seconda parte si schiarisce in Fa maggiore e poi torna a casa: ascolta il Do diesis, la sensibile, nelle ultime battute.",
+      "handsVerified": true
+    },
+    {
+      "id": "corale-delle-cadenze",
+      "file": "corale-delle-cadenze.musicxml",
+      "title": "Corale delle cadenze",
+      "author": "PianPiano",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "accordi",
+        "rivolti"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Un corale fatto di cadenze: primo, quarto, quinto e primo grado in Do, poi in Sol, poi in Fa, e ritorno a casa. La destra suona gli accordi vicini, la sinistra il basso.",
+      "handsVerified": true
+    },
+    {
+      "id": "dialogo",
+      "file": "dialogo.musicxml",
+      "title": "Dialogo",
+      "author": "PianPiano",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "mani-indipendenti",
+        "legato",
+        "staccato",
+        "crome"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Due personaggi che si parlano. Nella prima metà la destra canta legato e la sinistra pizzica note corte; nella seconda si scambiano le parti. Studia le mani separate finché ognuna va da sola.",
+      "handsVerified": true
+    },
+    {
+      "id": "piccolo-canone",
+      "file": "piccolo-canone.musicxml",
+      "title": "Piccolo canone",
+      "author": "PianPiano",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "due-voci",
+        "mani-indipendenti"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Un canone: la sinistra ripete tutto quello che suona la destra, una battuta dopo e un’ottava sotto. Ogni mano resta ferma sulle sue cinque dita; l’orecchio segue due voci.",
+      "handsVerified": true
+    },
+    {
+      "id": "minuetto-e-trio",
+      "file": "minuetto-e-trio.musicxml",
+      "title": "Minuetto e trio",
+      "author": "PianPiano",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "tre-quarti",
+        "ritornelli",
+        "da-capo",
+        "minore"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Un minuetto in Do con il suo trio in La minore. Il minuetto si suona due volte per il ritornello; dopo il trio si torna da capo e ci si ferma alla parola «Fine».",
+      "handsVerified": true
+    },
+    {
+      "id": "eco-nella-valle",
+      "file": "eco-nella-valle.musicxml",
+      "title": "L’eco nella valle",
+      "author": "PianPiano",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "dinamica",
+        "salti"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Una voce chiama forte e l’eco risponde piano, un’ottava più in alto e senza accompagnamento. I segni f e p sono sullo spartito: chi ascolta deve sentire la differenza.",
+      "handsVerified": true
+    },
+    {
+      "id": "studio-delle-scale",
+      "file": "studio-delle-scale.musicxml",
+      "title": "Studio delle scale",
+      "author": "PianPiano",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "scale",
+        "crome",
+        "rivolti"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "La scala di Do a mani unite messa in musica: prima a specchio, con le mani che si allontanano, poi nella stessa direzione; ogni scala si chiude con la sua cadenza.",
+      "handsVerified": true
+    },
+    {
+      "id": "aria-ornata",
+      "file": "aria-ornata.musicxml",
+      "title": "Aria ornata",
+      "author": "PianPiano",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "abbellimenti",
+        "semicrome",
+        "legato"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Una melodia semplice vestita di abbellimenti scritti nota per nota: mordenti all’inizio delle battute, sospiri a due note e, prima dell’ultima nota, un trillo. Tutto leggero: l’accento resta sulla nota principale.",
+      "handsVerified": true
+    },
+    {
+      "id": "salti-di-gioia",
+      "file": "salti-di-gioia.musicxml",
+      "title": "Salti di gioia",
+      "author": "PianPiano",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "salti",
+        "accordi",
+        "sincope",
+        "ritornelli"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Un pezzo allegro in cui la sinistra salta a ogni battito tra un basso e un accordo, come nel ragtime. Guarda il tasto d’arrivo prima di partire; la destra canta una melodia semplice, con una sincope nella seconda parte.",
+      "handsVerified": true
+    },
+    {
+      "id": "innocenza",
+      "file": "innocenza.musicxml",
+      "title": "Innocenza",
+      "author": "Friedrich Burgmüller",
+      "level": 6,
+      "skills": [
+        "due-mani",
+        "semicrome",
+        "legato",
+        "tasti-neri",
+        "ritornelli"
+      ],
+      "source": "«Innocence», n. 5 dei 25 Studi facili e progressivi op. 100. Edizione: Mutopia Project, dalla Collection Litolff (XIX secolo).",
+      "license": "Pubblico dominio: Burgmüller è morto nel 1874.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "Semicrome che scendono come gocce: quattro per battito, leggere e uguali. Studia prima le mani separate, poi lentamente insieme.",
+      "handsVerified": true
+    },
+    {
+      "id": "arabesca",
+      "file": "arabesca.musicxml",
+      "title": "Arabesca",
+      "author": "Friedrich Burgmüller",
+      "level": 7,
+      "skills": [
+        "due-mani",
+        "semicrome",
+        "minore",
+        "staccato",
+        "ritornelli"
+      ],
+      "source": "«L’Arabesque», n. 2 dei 25 Studi facili e progressivi op. 100. Edizione: Mutopia Project, dalla Collection Litolff (XIX secolo).",
+      "license": "Pubblico dominio: Burgmüller è morto nel 1874.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "Lo studio più amato di Burgmüller: cinque semicrome che corrono verso una croma staccata, sopra accordi corti. Prima la destra e poi la sinistra hanno la corsa.",
+      "handsVerified": true
+    },
+    {
+      "id": "the-entertainer",
+      "file": "the-entertainer.musicxml",
+      "title": "The Entertainer (inizio)",
+      "author": "Scott Joplin",
+      "level": 6,
+      "skills": [
+        "due-mani",
+        "sincope",
+        "semicrome",
+        "tasti-neri",
+        "ritornelli"
+      ],
+      "source": "«The Entertainer. A Ragtime Two Step» (1902): introduzione e primo tema. Edizione: Mutopia Project, dalla prima edizione.",
+      "license": "Pubblico dominio: Joplin è morto nel 1917.",
+      "arrangement": "Versione alleggerita scritta per PianPiano sull’edizione di pubblico dominio del Mutopia Project: la melodia senza i raddoppi d’ottava e l’accompagnamento con meno note. Nessuna nota è stata aggiunta o spostata.",
+      "description": "Il ragtime più famoso: la destra arriva sempre un attimo prima o un attimo dopo il battito, mentre la sinistra tiene il passo. È la sincope: contala a voce alta prima di suonarla.",
+      "handsVerified": true
+    },
+    {
+      "id": "pastorale",
+      "file": "pastorale.musicxml",
+      "title": "Pastorale",
+      "author": "Friedrich Burgmüller",
+      "level": 6,
+      "skills": [
+        "due-mani",
+        "sei-ottavi",
+        "legato",
+        "tasti-neri",
+        "dinamica",
+        "ritornelli"
+      ],
+      "source": "«La Pastorale», n. 3 dei 25 Studi facili e progressivi op. 100. Edizione: Mutopia Project, dalla Collection Litolff (XIX secolo).",
+      "license": "Pubblico dominio: Burgmüller è morto nel 1874.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota; mancano solo le note di abbellimento, che qui non si scrivono.",
+      "description": "Un canto di pastori in sei ottavi: due battiti larghi per battuta, ognuno di tre crome. La sinistra dondola, la destra canta.",
+      "handsVerified": true
+    },
+    {
+      "id": "corrente-limpida",
+      "file": "corrente-limpida.musicxml",
+      "title": "La limpida corrente",
+      "author": "Friedrich Burgmüller",
+      "level": 6,
+      "skills": [
+        "due-mani",
+        "terzine",
+        "due-voci",
+        "legato",
+        "tasti-neri",
+        "da-capo"
+      ],
+      "source": "«Le Courant limpide», n. 7 dei 25 Studi facili e progressivi op. 100. Edizione: Mutopia Project, dalla Collection Litolff (XIX secolo).",
+      "license": "Pubblico dominio: Burgmüller è morto nel 1874.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "L’acqua che scorre in terzine: tre note per battito, sempre uguali. La prima di ogni terzina è la melodia e va tenuta. In fondo si torna da capo e ci si ferma al «Fine».",
+      "handsVerified": true
+    },
+    {
+      "id": "musette",
+      "file": "musette.musicxml",
+      "title": "Musette in Re",
+      "author": "Anonimo",
+      "level": 7,
+      "skills": [
+        "due-mani",
+        "tasti-neri",
+        "salti",
+        "semicrome",
+        "ritornelli"
+      ],
+      "source": "Musette in Re maggiore BWV Anh. 126. Dal Quaderno per Anna Magdalena Bach (1725). Edizione: Mutopia Project, dalla Bach-Gesellschaft.",
+      "license": "Pubblico dominio: dal Quaderno per Anna Magdalena Bach del 1725.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "La musette è la cornamusa: la sinistra salta d’ottava sul Re come un bordone, la destra danza sopra. Due diesis in chiave, Fa e Do.",
+      "handsVerified": true
+    },
+    {
+      "id": "tenero-fiore",
+      "file": "tenero-fiore.musicxml",
+      "title": "Tenero fiore",
+      "author": "Friedrich Burgmüller",
+      "level": 6,
+      "skills": [
+        "due-mani",
+        "tasti-neri",
+        "legato",
+        "dinamica",
+        "ritornelli"
+      ],
+      "source": "«Tendre fleur», n. 10 dei 25 Studi facili e progressivi op. 100. Edizione: Mutopia Project, dalla Collection Litolff (XIX secolo).",
+      "license": "Pubblico dominio: Burgmüller è morto nel 1874.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota; mancano solo le note di abbellimento, che qui non si scrivono.",
+      "description": "Re maggiore, delicato: piccoli sospiri di due note legate, la seconda più leggera della prima.",
+      "handsVerified": true
+    },
+    {
+      "id": "soldatini-di-legno",
+      "file": "soldatini-di-legno.musicxml",
+      "title": "Marcia dei soldatini di legno",
+      "author": "Pëtr Il’ič Čajkovskij",
+      "level": 6,
+      "skills": [
+        "due-mani",
+        "punto-corto",
+        "staccato",
+        "accordi",
+        "tasti-neri"
+      ],
+      "source": "«Marcia dei soldatini di legno», n. 5 dell’Album per la gioventù op. 39 (1878). Edizione: Mutopia Project, da Schirmer (1904).",
+      "license": "Pubblico dominio: Čajkovskij è morto nel 1893.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "Una marcia in miniatura: il ritmo «lungo-corto» della croma col punto e della semicroma, secco come un tamburo. Tutto leggero e staccato.",
+      "handsVerified": true
+    },
+    {
+      "id": "canzone-francese",
+      "file": "canzone-francese.musicxml",
+      "title": "Vecchia canzone francese",
+      "author": "Pëtr Il’ič Čajkovskij",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "minore",
+        "legato",
+        "tasti-neri",
+        "levare",
+        "dinamica"
+      ],
+      "source": "«Vecchia canzone francese», n. 16 dell’Album per la gioventù op. 39 (1878). Edizione: Mutopia Project, da Schirmer (1904).",
+      "license": "Pubblico dominio: Čajkovskij è morto nel 1893.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "Una melodia malinconica in Sol minore, da cantare con la destra sopra un basso che cammina. Due bemolli in chiave, Si e Mi; il Fa diesis è la sensibile.",
+      "handsVerified": true
+    },
+    {
+      "id": "minuetto-sol-minore",
+      "file": "minuetto-sol-minore.musicxml",
+      "title": "Minuetto in Sol minore",
+      "author": "Christian Petzold",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "minore",
+        "tre-quarti",
+        "tasti-neri",
+        "ritornelli"
+      ],
+      "source": "Minuetto in Sol minore BWV Anh. 115, il compagno del celebre Minuetto in Sol. Dal Quaderno per Anna Magdalena Bach (1725). Edizione: Mutopia Project, dalla Bach-Gesellschaft.",
+      "license": "Pubblico dominio: Petzold è morto nel 1733.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "Il gemello in minore del Minuetto in Sol: stessa danza, colore più scuro. Le due parti si ripetono.",
+      "handsVerified": true
+    },
+    {
+      "id": "minuetto-in-sol-completo",
+      "file": "minuetto-in-sol-completo.musicxml",
+      "title": "Minuetto in Sol (completo)",
+      "author": "Christian Petzold",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "tre-quarti",
+        "crome",
+        "tasti-neri",
+        "ritornelli"
+      ],
+      "source": "Minuetto in Sol maggiore BWV Anh. 114. Dal Quaderno per Anna Magdalena Bach (1725). Edizione: Mutopia Project, dalla Bach-Gesellschaft.",
+      "license": "Pubblico dominio: Petzold è morto nel 1733.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota; mancano solo le note di abbellimento, che qui non si scrivono.",
+      "description": "Il Minuetto tutto intero, con i suoi due ritornelli: ogni parte si suona due volte. Sullo spartito il cursore torna indietro insieme a te.",
+      "handsVerified": true
+    },
+    {
+      "id": "minuetto-k2",
+      "file": "minuetto-k2.musicxml",
+      "title": "Minuetto in Fa (K. 2)",
+      "author": "Wolfgang Amadeus Mozart",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "tre-quarti",
+        "tasti-neri",
+        "legato",
+        "ritornelli"
+      ],
+      "source": "Minuetto in Fa maggiore K. 2 (1762), scritto a sei anni. Edizione: Mutopia Project, da Breitkopf & Härtel.",
+      "license": "Pubblico dominio: Mozart è morto nel 1791.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "Un minuetto scritto da Mozart bambino: frasi di due battute che si rispondono. La prima parte ha il ritornello.",
+      "handsVerified": true
+    },
+    {
+      "id": "preludio-in-do",
+      "file": "preludio-in-do.musicxml",
+      "title": "Preludio in Do maggiore",
+      "author": "Johann Sebastian Bach",
+      "level": 6,
+      "skills": [
+        "due-mani",
+        "semicrome",
+        "due-voci",
+        "legature",
+        "tasti-neri"
+      ],
+      "source": "Preludio n. 1 in Do maggiore BWV 846, dal Clavicembalo ben temperato, libro I (1722). Edizione: Mutopia Project.",
+      "license": "Pubblico dominio: Bach è morto nel 1750.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "Un solo disegno ripetuto per trentacinque battute: la sinistra tiene due note, la destra ne aggiunge tre e le ripete. Cambia solo l’armonia, ed è tutta lì la musica. Tieni giù le due note della sinistra.",
+      "handsVerified": true
+    },
+    {
+      "id": "bourree-in-mi-minore",
+      "file": "bourree-in-mi-minore.musicxml",
+      "title": "Bourrée in Mi minore",
+      "author": "Johann Sebastian Bach",
+      "level": 6,
+      "skills": [
+        "due-mani",
+        "due-voci",
+        "minore",
+        "levare",
+        "tasti-neri",
+        "ritornelli"
+      ],
+      "source": "Bourrée dalla Suite in Mi minore BWV 996, scritta per liuto. Edizione: Mutopia Project.",
+      "license": "Pubblico dominio: Bach è morto nel 1750.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "Due voci che camminano insieme, nota contro nota: nessuna accompagna, tutte e due cantano. Ogni parte comincia in levare e si ripete.",
+      "handsVerified": true
+    },
+    {
+      "id": "candore",
+      "file": "candore.musicxml",
+      "title": "Candore",
+      "author": "Friedrich Burgmüller",
+      "level": 6,
+      "skills": [
+        "due-mani",
+        "legato",
+        "dinamica",
+        "crome",
+        "accordi",
+        "ritornelli"
+      ],
+      "source": "«La Candeur», n. 1 dei 25 Studi facili e progressivi op. 100. Edizione: Mutopia Project, dalla Collection Litolff (XIX secolo).",
+      "license": "Pubblico dominio: Burgmüller è morto nel 1874.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "Crome legate che scendono a onde, con i loro piano, crescendo e diminuendo scritti sotto: è il brano per imparare a seguire la dinamica.",
+      "handsVerified": true
+    },
+    {
+      "id": "per-elisa-prima-parte",
+      "file": "per-elisa-prima-parte.musicxml",
+      "title": "Per Elisa (prima parte)",
+      "author": "Ludwig van Beethoven",
+      "level": 6,
+      "skills": [
+        "due-mani",
+        "minore",
+        "semicrome",
+        "tasti-neri",
+        "levare",
+        "ritornelli"
+      ],
+      "source": "«Für Elise», bagatella in La minore WoO 59 (1810): le prime due parti, con i loro ritornelli. Edizione: Mutopia Project, da Breitkopf & Härtel (1888).",
+      "license": "Pubblico dominio: Beethoven è morto nel 1827.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota; in fondo, per chiudere, torna la battuta di La minore con cui finisce anche l’originale.",
+      "description": "Il tema e la sua risposta in Do maggiore, con prima e seconda volta: la prima volta torni indietro, la seconda prosegui. Il metronomo batte le crome: tre per battuta.",
+      "handsVerified": true
+    },
+    {
+      "id": "sonatina-clementi",
+      "file": "sonatina-clementi.musicxml",
+      "title": "Sonatina in Do (primo tempo)",
+      "author": "Muzio Clementi",
+      "level": 6,
+      "skills": [
+        "due-mani",
+        "scale",
+        "crome",
+        "tasti-neri",
+        "salti",
+        "ritornelli"
+      ],
+      "source": "Sonatina in Do maggiore op. 36 n. 1 (1797), primo tempo. Edizione: Mutopia Project, da Schirmer (1893).",
+      "license": "Pubblico dominio: Clementi è morto nel 1832.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "La prima sonatina di ogni pianista: un tema che sale sull’accordo di Do, scale che corrono, e le due parti con il ritornello. Il metronomo batte le minime: due per battuta.",
+      "handsVerified": true
+    },
+    {
+      "id": "marcia-alla-turca",
+      "file": "marcia-alla-turca.musicxml",
+      "title": "Marcia alla turca (inizio)",
+      "author": "Wolfgang Amadeus Mozart",
+      "level": 7,
+      "skills": [
+        "due-mani",
+        "semicrome",
+        "minore",
+        "staccato",
+        "levare",
+        "ritornelli"
+      ],
+      "source": "«Alla turca», rondò dalla Sonata in La maggiore K. 331: le prime due parti. Edizione: Mutopia Project.",
+      "license": "Pubblico dominio: Mozart è morto nel 1791.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota; mancano solo le note di abbellimento, che qui non si scrivono.",
+      "description": "Quattro semicrome che girano attorno a una nota e scattano in alto: il tema che tutti riconoscono. La sinistra batte crome staccate, come un tamburo.",
+      "handsVerified": true
+    },
+    {
+      "id": "ballata",
+      "file": "ballata.musicxml",
+      "title": "Ballata",
+      "author": "Friedrich Burgmüller",
+      "level": 8,
+      "skills": [
+        "due-mani",
+        "semicrome",
+        "minore",
+        "staccato",
+        "tasti-neri",
+        "ritornelli"
+      ],
+      "source": "«Ballade», n. 15 dei 25 Studi facili e progressivi op. 100. Edizione: Mutopia Project, dalla Collection Litolff (XIX secolo).",
+      "license": "Pubblico dominio: Burgmüller è morto nel 1874.",
+      "arrangement": "Il testo è quello dell’edizione di pubblico dominio del Mutopia Project, nota per nota, con le sue dita, le sue legature e la sua dinamica.",
+      "description": "Un racconto misterioso in Do minore, con tre bemolli in chiave: accordi staccati e sussurrati, poi la sinistra che corre in semicrome. Al centro si apre una melodia serena in Do maggiore.",
       "handsVerified": true
     }
   ]

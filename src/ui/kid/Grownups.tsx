@@ -7,6 +7,7 @@ import { LanguagePicker } from '../components/LanguagePicker';
 import { AGE_PLANS } from '../../course/ages';
 import type { AgeBand } from '../../storage/types';
 import { plural } from '../labels';
+import { PrivacyText } from '../screens/About';
 import { useApp } from '../state';
 import { speak, useVoiceNames, VOICE_RATES } from './voice';
 import { tr } from '../../i18n';
@@ -178,6 +179,11 @@ export function Grownups({ journey, facts, next, stickers, stickersTotal }: Prop
       <section className="card" aria-labelledby="g-kbd">
         <h2 id="g-kbd">{tr('Tastiera')}</h2>
         <ConnectPanel />
+      </section>
+
+      <section className="card" aria-labelledby="g-privacy">
+        <h2 id="g-privacy">{tr('Privacy')}</h2>
+        <PrivacyText />
       </section>
 
       <section className="card" aria-labelledby="g-app">

@@ -1,5 +1,6 @@
 import type { HandSelection } from '../music/model';
 import type { MeasureLoop } from '../music/timeline';
+import type { DynamicsReport } from './dynamics';
 import type { TouchReport } from './touch';
 
 /** Orologio in millisecondi. In produzione è `performance.now()`, nei test è simulato. */
@@ -103,4 +104,9 @@ export interface AttemptResult {
    * da una tastiera collegata via cavo e i passaggi misurati sono abbastanza.
    */
   touch?: TouchReport;
+  /**
+   * Dinamica, dove lo spartito la scrive: presente solo se tutte le note sono arrivate, con la
+   * loro forza, da una tastiera collegata via cavo e c'è almeno un cambio da confrontare.
+   */
+  dynamics?: DynamicsReport;
 }

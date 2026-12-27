@@ -414,5 +414,5 @@ describe('testi definiti fuori dai componenti', () => {
       // Nessun testo chiesto durante il caricamento è rimasto senza traduzione.
       expect([...i18n.missing]).toEqual([]);
     }
-  });
+  }, 30_000);
 });

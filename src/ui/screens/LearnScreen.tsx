@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { AttemptResult } from '../../engine/types';
 import { hasSequenceIssues } from '../../music/model';
 import { hasBothHands } from '../../music/timeline';
+import { writtenScore } from '../../music/form';
 import { excerpt } from '../../training/excerpt';
 import { learnStages, stagePassed, type LearnStage } from '../../training/learn';
 import { addMistakes } from '../../training/review';
@@ -13,7 +14,9 @@ import { lower, tr } from '../../i18n';
 /** «Impara a pezzi»: una frase alla volta, una mano alla volta, poi tutto insieme. */
 export function LearnScreen({ pieceId }: { pieceId: string }) {
   const { profile, savePieceProgress, recordAttempt, completeDaily, navigate } = useApp();
-  const { piece, progress, score } = usePiece(pieceId);
+  const { piece, progress, score: full } = usePiece(pieceId);
+  // Si impara sul brano com'è scritto: un tratto con il ritornello si studia una volta sola.
+  const score = useMemo(() => (full ? writtenScore(full) : full), [full]);
   const stages = useMemo(() => (score ? learnStages(score, hasBothHands(score)) : []), [score]);
   const done = useMemo(() => new Set(progress?.learn?.done ?? []), [progress]);
   const [chosen, setChosen] = useState<string | null>(null);

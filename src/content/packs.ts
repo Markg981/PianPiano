@@ -12,7 +12,9 @@ import { fmt, tr } from '../i18n';
  * importatore usato per i file dell'utente.
  */
 
-export const PACK_FORMAT = 'pianova-pack';
+export const PACK_FORMAT = 'pianpiano-pack';
+/** Pacchetti fatti quando l'app si chiamava Pianova. */
+const OLD_PACK_FORMAT = 'pianova-pack';
 export const PACK_VERSION = 1;
 
 export interface PackPieceEntry {
@@ -21,7 +23,7 @@ export interface PackPieceEntry {
   file: string;
   title: string;
   author: string;
-  /** 1 = primissimi passi … 5 = fine del percorso base. */
+  /** 1 = primissimi passi … 10 = brano da concerto. */
   level: number;
   skills: string[];
   /** Da dove viene la melodia. */
@@ -58,7 +60,7 @@ export function validateManifest(input: unknown): ManifestValidation {
     return { ok: false, errors: [fmt('Il manifesto non è un oggetto JSON.')] };
   }
   const m = input as Record<string, unknown>;
-  if (m.format !== PACK_FORMAT) errors.push(fmt('Campo "format" non valido: atteso "{0}".', PACK_FORMAT));
+  if (m.format !== PACK_FORMAT && m.format !== OLD_PACK_FORMAT) errors.push(fmt('Campo "format" non valido: atteso "{0}".', PACK_FORMAT));
   if (m.version !== PACK_VERSION) errors.push(fmt('Versione del manifesto non supportata: attesa {0}.', PACK_VERSION));
   if (!isNonEmptyString(m.id) || !ID_RE.test(m.id)) {
     errors.push(fmt('Campo "id" del pacchetto mancante o non valido (solo minuscole, cifre e trattini).'));
@@ -91,8 +93,8 @@ export function validateManifest(input: unknown): ManifestValidation {
     for (const field of ['title', 'author', 'source', 'license', 'arrangement'] as const) {
       if (!isNonEmptyString(p[field])) errors.push(fmt('{0}: campo "{1}" mancante.', where, field));
     }
-    if (typeof p.level !== 'number' || !Number.isInteger(p.level) || p.level < 1 || p.level > 5) {
-      errors.push(fmt('{0}: "level" deve essere un intero da 1 a 5.', where));
+    if (typeof p.level !== 'number' || !Number.isInteger(p.level) || p.level < 1 || p.level > 10) {
+      errors.push(fmt('{0}: "level" deve essere un intero da 1 a 10.', where));
     }
     if (!Array.isArray(p.skills) || p.skills.some((s) => typeof s !== 'string')) {
       errors.push(fmt('{0}: "skills" deve essere un elenco di testi.', where));
@@ -152,6 +154,17 @@ export const SKILL_LABELS: Record<string, string> = {
   minore: tr('Modo minore'),
   semicrome: tr('Semicrome'),
   'basso-albertino': tr('Basso albertino'),
+  'punto-corto': tr('Ritmo puntato'),
+  sincope: tr('Sincope'),
+  'sei-ottavi': tr('Sei ottavi'),
+  terzine: tr('Terzine'),
+  'due-voci': tr('Due voci'),
+  ritornelli: tr('Ritornelli'),
+  'da-capo': tr('Da Capo'),
+  dinamica: tr('Dinamica'),
+  abbellimenti: tr('Abbellimenti'),
+  rivolti: tr('Rivolti e cadenze'),
+  'mani-indipendenti': tr('Mani indipendenti'),
 };
 
 export function skillLabel(skill: string): string {

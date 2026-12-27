@@ -12,6 +12,7 @@ import { AGE_LABELS, AGE_NOTES, AGE_SHORT, EXPERIENCE_LABELS, GOAL_LABELS, MINUT
 import { LanguagePicker } from '../components/LanguagePicker';
 import { LedSettingsCard } from '../components/LedSettingsCard';
 import { KidSettingsCard } from '../components/KidSettingsCard';
+import { download } from '../download';
 import { useApp } from '../state';
 import { localeTag, tr } from '../../i18n';
 import { rich } from '../../i18n/rich';
@@ -241,15 +242,7 @@ export function Settings() {
     setExportNote(null);
     try {
       const data = await exportBackup(repo);
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = backupFileName();
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      download(backupFileName(), JSON.stringify(data, null, 2), 'application/json');
       await repo.setMeta(LAST_EXPORT_META, Date.now());
       setExports((n) => n + 1);
       setExportNote(

@@ -350,12 +350,13 @@ describe('import di un file', () => {
     expect(score.issues.some((i) => i.code === 'midi-transcribed')).toBe(true);
   });
 
-  it('segnala le ripetizioni prima della pratica invece di ignorarle', () => {
+  it('esegue i ritornelli nell\'ordine reale, senza chiedere conferme', () => {
     const outcome = importFromBytes('ritornello.musicxml', encode(WITH_REPEAT));
     expect(outcome.kind).toBe('musicxml');
     if (outcome.kind !== 'musicxml') return;
-    const sequence = outcome.score.issues.filter((i) => i.severity === 'sequence');
-    expect(sequence.map((i) => i.code)).toContain('repeats');
+    expect(outcome.score.issues.filter((i) => i.severity === 'sequence')).toEqual([]);
+    expect(outcome.score.issues.map((i) => i.code)).toContain('repeats-unfolded');
+    expect(outcome.score.measures).toHaveLength(4);
   });
 
   it('rifiuta file vuoti, troppo grandi o di formato non supportato con un messaggio utile', () => {

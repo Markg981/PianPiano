@@ -1,7 +1,10 @@
 import { IMPORT_LIMITS } from '../../config';
 import {
+  DYNAMIC_LEVELS,
   EPS,
   snap,
+  type DynamicLevel,
+  type FormMark,
   type Hand,
   type HandSource,
   type KeyInfo,
@@ -9,11 +12,13 @@ import {
   type NoteType,
   type Pitch,
   type Score,
+  type ScoreDynamics,
   type ScoreIssue,
   type ScoreNote,
   type StaffInfo,
   type Step,
 } from '../model';
+import { changesOrder, unfoldScore } from '../form';
 import { pitchToMidi, STEPS } from '../pitch';
 import { tr } from '../../i18n';
 
@@ -99,6 +104,13 @@ interface RawMeasure {
   timeSig: { beats: number; beatType: number };
   /** Posizione massima raggiunta dal contenuto, in battiti. */
   extent: number;
+  /** Ritornelli, finali, «Fine» e «D.C.» scritti in questa battuta. */
+  mark: FormMark;
+  /** Salti che non vengono eseguiti (Segno, Coda): il brano resta nell'ordine scritto. */
+  jump: boolean;
+  /** Segni di dinamica e forcelle, con la posizione nella battuta (in battiti). */
+  dynamics: Array<{ rel: number; level: DynamicLevel }>;
+  wedges: Array<{ rel: number; type: 'crescendo' | 'diminuendo' | 'stop' }>;
 }
 
 interface RawPart {
@@ -129,7 +141,6 @@ class IssueBag {
   }
 }
 
-const JUMP_WORDS = /\b(d\.?\s?c\.?|d\.?\s?s\.?|da capo|dal segno|al fine|al coda|to coda|fine)\b/i;
 
 export interface ParseOptions {
   /** Titolo di ripiego (es. nome del file) se il file non ne dichiara uno. */
@@ -273,6 +284,8 @@ export function parseMusicXml(xml: string, options: ParseOptions = {}): Score {
   });
 
   // --- Battute ------------------------------------------------------------
+  // Chi chiude un ritornello o un finale può essere più corta: completa l'anacrusi del tratto ripetuto.
+  const closesRepeat = (r: RawMeasure | undefined) => !!r && (!!r.mark.repeatEnd || !!r.mark.endingClose || !!r.mark.fine || !!r.mark.dacapo);
   const measures: Measure[] = [];
   let cursor = 0;
   const numbers: number[] = [];
@@ -285,7 +298,7 @@ export function parseMusicXml(xml: string, options: ParseOptions = {}): Score {
     const implicit = raws.some((r) => r.implicit);
     let length = nominal;
     if (extent > nominal + EPS) length = extent;
-    else if (extent > EPS && extent < nominal - EPS && (implicit || m === 0 || m === measureCount - 1)) length = extent;
+    else if (extent > EPS && extent < nominal - EPS && (implicit || m === 0 || m === measureCount - 1 || closesRepeat(first))) length = extent;
     measures.push({ index: m, number: m + 1, start: cursor, length, timeSig });
     numbers.push(parseInt(first?.numberAttr ?? '', 10));
     cursor = snap(cursor + length);
@@ -361,7 +374,37 @@ export function parseMusicXml(xml: string, options: ParseOptions = {}): Score {
     });
   }
 
-  return {
+  // --- Dinamica -------------------------------------------------------------
+  const lead = selected[0];
+  const dynamics: ScoreDynamics = { marks: [], hairpins: [] };
+  let wedge: { start: number; kind: 'cresc' | 'dim' } | null = null;
+  lead.measures.forEach((raw, m) => {
+    const measure = measures[m];
+    if (!measure) return;
+    const at = (rel: number) => snap(measure.start + Math.min(Math.max(0, rel), measure.length));
+    for (const d of raw.dynamics) dynamics.marks.push({ onset: at(d.rel), level: d.level });
+    for (const w of raw.wedges) {
+      if (wedge && at(w.rel) > wedge.start + EPS) dynamics.hairpins.push({ ...wedge, end: at(w.rel) });
+      wedge = w.type === 'stop' ? null : { start: at(w.rel), kind: w.type === 'crescendo' ? 'cresc' : 'dim' };
+    }
+  });
+  const openWedge = wedge as { start: number; kind: 'cresc' | 'dim' } | null;
+  if (openWedge && cursor > openWedge.start + EPS) dynamics.hairpins.push({ ...openWedge, end: cursor });
+  dynamics.marks.sort((a, b) => a.onset - b.onset);
+
+  // --- Ritornelli, finali e Da Capo -------------------------------------------
+  const marks: FormMark[] = lead.measures.slice(0, measureCount).map((r) => ({ ...r.mark }));
+  while (marks.length < measureCount) marks.push({});
+  // Un finale lungo più battute: quelle in mezzo stanno sotto la stessa parentesi.
+  let under: number[] | undefined;
+  for (const mark of marks) {
+    if (mark.ending && mark.endingOpen) under = mark.ending;
+    else if (under && !mark.ending) mark.ending = under;
+    if (mark.endingClose) under = undefined;
+  }
+  const jumps = lead.measures.flatMap((r, m) => (r.jump ? [m + 1] : []));
+
+  const written: Score = {
     title,
     composer: composer || undefined,
     tempoBpm: clampTempo(header.tempo ?? 90),
@@ -370,10 +413,37 @@ export function parseMusicXml(xml: string, options: ParseOptions = {}): Score {
     notes,
     staves,
     totalBeats: cursor,
-    issues: issues.list(),
+    issues: [],
     origin: 'musicxml',
     transposedBy: 0,
+    ...(dynamics.marks.length || dynamics.hairpins.length ? { dynamics } : {}),
   };
+  let score = written;
+  if (jumps.length > 0) {
+    issues.add({
+      code: 'jumps',
+      severity: 'sequence',
+      message: tr('Il brano contiene salti al Segno o alla Coda, che non sono gestiti: le battute vengono proposte una sola volta, nell\'ordine in cui sono scritte.'),
+      measures: jumps,
+    });
+  } else if (changesOrder(marks)) {
+    const unfolded = unfoldScore(written, marks);
+    if (unfolded !== written && unfolded.measures.length <= IMPORT_LIMITS.maxMeasures * 2 && unfolded.notes.length <= IMPORT_LIMITS.maxNotes * 2) {
+      score = unfolded;
+      issues.add({
+        code: 'repeats-unfolded',
+        severity: 'info',
+        message: tr('Il brano contiene ritornelli: PianPiano li esegue nell\'ordine in cui si suonano, e sullo spartito il cursore torna indietro insieme a te.'),
+      });
+    } else {
+      issues.add({
+        code: 'repeats',
+        severity: 'sequence',
+        message: tr('I ritornelli di questo brano non si riescono a svolgere: le battute vengono proposte una sola volta, nell\'ordine in cui sono scritte.'),
+      });
+    }
+  }
+  return { ...score, issues: issues.list() };
 }
 
 function clampTempo(bpm: number): number {
@@ -402,6 +472,10 @@ function readPart(
       implicit: mEl.getAttribute('implicit') === 'yes',
       timeSig,
       extent: 0,
+      mark: {},
+      jump: false,
+      dynamics: [],
+      wedges: [],
     };
 
     for (const el of childElements(mEl)) {
@@ -612,42 +686,48 @@ function readPart(
           extent = Math.max(extent, pos);
           break;
         case 'barline': {
-          if (child(el, 'repeat')) {
-            issues.add({
-              code: 'repeats',
-              severity: 'sequence',
-              message: tr('Il brano contiene ritornelli, che PianPiano non esegue: le battute vengono proposte una sola volta, nell\'ordine in cui sono scritte.'),
-              measures: [measureNo],
-            });
+          const repeat = child(el, 'repeat');
+          if (repeat) {
+            if (repeat.getAttribute('direction') === 'forward') raw.mark.repeatStart = true;
+            else raw.mark.repeatEnd = Math.max(2, parseInt(repeat.getAttribute('times') ?? '2', 10) || 2);
           }
-          if (child(el, 'ending')) {
-            issues.add({
-              code: 'endings',
-              severity: 'sequence',
-              message: tr('Il brano contiene finali alternativi (prima e seconda volta), che non sono gestiti: verrebbero suonati entrambi di seguito.'),
-              measures: [measureNo],
-            });
+          const ending = child(el, 'ending');
+          if (ending) {
+            const numbers = (ending.getAttribute('number') ?? '')
+              .split(/[^0-9]+/)
+              .filter((x) => x.length > 0)
+              .map(Number);
+            const type = ending.getAttribute('type');
+            if (numbers.length > 0) {
+              raw.mark.ending = numbers;
+              if (type === 'start') raw.mark.endingOpen = true;
+              else if (type === 'stop' || type === 'discontinue') raw.mark.endingClose = type;
+            }
           }
           break;
         }
         case 'direction': {
           readTempo(el, header, issues, measureNo, index);
-          const hasJumpSign = children(el, 'direction-type').some((dt) => child(dt, 'segno') || child(dt, 'coda'));
-          const words = children(el, 'direction-type')
+          const types = children(el, 'direction-type');
+          const words = types
             .flatMap((dt) => children(dt, 'words'))
             .map((w) => text(w))
             .join(' ');
           const sound = child(el, 'sound');
-          const soundJump =
-            !!sound &&
-            ['dacapo', 'dalsegno', 'segno', 'coda', 'tocoda', 'fine'].some((a) => sound.hasAttribute(a));
-          if (hasJumpSign || soundJump || JUMP_WORDS.test(words)) {
-            issues.add({
-              code: 'jumps',
-              severity: 'sequence',
-              message: tr('Il brano contiene salti (D.C., D.S., Segno, Coda o Fine), che non sono gestiti: l\'ordine di esecuzione reale è diverso da quello scritto.'),
-              measures: [measureNo],
-            });
+          const has = (a: string) => !!sound && sound.hasAttribute(a);
+          const signs = types.some((dt) => child(dt, 'segno') || child(dt, 'coda'));
+          if (signs || ['dalsegno', 'segno', 'coda', 'tocoda'].some(has) || /\b(d\.?\s?s\.?|dal segno|al coda|to coda|coda)\b/i.test(words)) {
+            raw.jump = true;
+          } else {
+            if (has('dacapo') || /\b(d\.?\s?c\.?|da capo)\b/i.test(words)) raw.mark.dacapo = true;
+            if (has('fine') || /^\s*fine\s*$/i.test(words)) raw.mark.fine = true;
+          }
+          for (const dt of types) {
+            const dyn = child(dt, 'dynamics');
+            const level = dyn && childElements(dyn).map((d) => d.tagName as DynamicLevel).find((d) => DYNAMIC_LEVELS.includes(d));
+            if (level) raw.dynamics.push({ rel: pos, level });
+            const wedge = child(dt, 'wedge')?.getAttribute('type');
+            if (wedge === 'crescendo' || wedge === 'diminuendo' || wedge === 'stop') raw.wedges.push({ rel: pos, type: wedge });
           }
           break;
         }

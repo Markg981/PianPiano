@@ -21,7 +21,7 @@ export const TECHNIQUE_KEYS: TechniqueKey[] = [
 const STANDARD = { R: [1, 2, 3, 1, 2, 3, 4, 5], L: [5, 4, 3, 2, 1, 3, 2, 1] };
 const SPECIAL: Record<string, { R: number[]; L: number[] }> = {
   F: { R: [1, 2, 3, 4, 1, 2, 3, 4], L: STANDARD.L },
-  Bb: { R: [4, 1, 2, 3, 1, 2, 3, 4], L: [3, 2, 1, 4, 3, 2, 1, 3] },
+  Bb: { R: [2, 1, 2, 3, 1, 2, 3, 4], L: [3, 2, 1, 4, 3, 2, 1, 2] },
   Eb: { R: [3, 1, 2, 3, 4, 1, 2, 3], L: [3, 2, 1, 4, 3, 2, 1, 3] },
 };
 

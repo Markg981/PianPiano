@@ -92,14 +92,17 @@ describe('MusicXML: file non validi o non gestiti', () => {
     expect(errorCode(() => parseMusicXml(big))).toBe('too-large');
   });
 
-  it('segnala i ritornelli come elemento che cambia la sequenza di esecuzione', () => {
+  it('svolge i ritornelli: le battute arrivano nell\'ordine in cui si suonano', () => {
     const score = parseMusicXml(WITH_REPEAT);
-    expect(hasSequenceIssues(score)).toBe(true);
-    const issue = score.issues.find((i) => i.code === 'repeats');
-    expect(issue?.severity).toBe('sequence');
-    expect(issue?.message).toMatch(/ritornell/i);
-    // Le note restano leggibili: si potrà praticare solo dopo conferma esplicita.
-    expect(buildSteps(score).map((s) => s.midis)).toEqual([[60], [62]]);
+    expect(hasSequenceIssues(score)).toBe(false);
+    expect(score.issues.find((i) => i.code === 'repeats-unfolded')?.severity).toBe('info');
+    expect(buildSteps(score).map((s) => s.midis)).toEqual([[60], [62], [60], [62]]);
+    expect(score.measures.map((m) => [m.number, m.written, m.pass ?? 1])).toEqual([
+      [1, 0, 1],
+      [2, 1, 1],
+      [1, 0, 2],
+      [2, 1, 2],
+    ]);
   });
 
   it('un brano senza ritornelli non ha avvisi di sequenza', () => {

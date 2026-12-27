@@ -80,6 +80,7 @@ function rules(journey: Journey): Rule[] {
     { sticker: { id: 'stars-10', title: tr('Dieci stelle'), how: tr('Raccogli dieci stelle.'), art: 'star', label: '10' }, earned: (f) => f.stars >= 10 },
     { sticker: { id: 'stars-30', title: tr('Trenta stelle'), how: tr('Raccogli trenta stelle.'), art: 'star', label: '30' }, earned: (f) => f.stars >= 30 },
     { sticker: { id: 'stars-60', title: tr('Sessanta stelle'), how: tr('Raccogli sessanta stelle.'), art: 'star', label: '60' }, earned: (f) => f.stars >= 60 },
+    { sticker: { id: 'stars-120', title: tr('Centoventi stelle'), how: tr('Raccogli centoventi stelle.'), art: 'star', label: '120' }, earned: (f) => f.stars >= 120 },
     { sticker: { id: 'days-3', title: tr('Tre giorni di musica'), how: tr('Suona in tre giorni diversi.'), art: 'sun', label: '3' }, earned: (f) => f.days >= 3 },
     { sticker: { id: 'days-7', title: tr('Sette giorni di musica'), how: tr('Suona in sette giorni diversi.'), art: 'week', label: '7' }, earned: (f) => f.days >= 7 },
   );
@@ -147,8 +148,10 @@ export function milestones(f: StudyFacts): Milestone[] {
   const flag = (id: string, title: string, done: boolean): Milestone => ({ id, title, done, ratio: done ? 1 : 0 });
   return [
     steps('lesson-1', tr('Prima lezione completata'), f.lessons, 1),
-    steps('lessons-half', tr('Metà del percorso base'), f.lessons, Math.ceil(f.lessonsTotal / 2)),
-    steps('lessons-all', tr('Percorso base completato'), f.lessons, f.lessonsTotal),
+    steps('lessons-half', tr('Metà del percorso base'), f.lessons, Math.ceil(f.lessonsTotal / 4)),
+    // Il percorso base è la prima metà del corso (livelli 1–4): chi l'ha già finito conserva il traguardo.
+    steps('lessons-all', tr('Percorso base completato'), f.lessons, Math.ceil(f.lessonsTotal / 2)),
+    steps('course-all', tr('Corso completo: tutti gli otto livelli'), f.lessons, f.lessonsTotal),
     steps('piece-1', tr('Primo brano suonato fino in fondo'), f.pieces, 1),
     steps('timed-1', tr('Primo brano a tempo'), f.piecesTimed, 1),
     steps('timed-5', tr('Cinque brani a tempo'), f.piecesTimed, 5),

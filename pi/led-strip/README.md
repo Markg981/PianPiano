@@ -63,7 +63,8 @@ Tastiera ──USB──► computer con PianPiano ──Wi-Fi──► Raspberr
   striscia all'app. Per cambiarlo: `sudo nano /etc/pianpiano-leds.env`, poi `sudo systemctl restart pianpiano-leds`.
   A mano si passa con `--code` o con la variabile `PIANPIANO_LEDS_CODE`.
 - **Le pagine web.** Si collegano solo le pagine aperte da `localhost`, cioè l'app sul computer di casa: un sito
-  qualunque aperto nel browser non può accendere i LED. Per autorizzarne un'altra: `--allow-origin URL`.
+  qualunque aperto nel browser non può accendere i LED. Per usare la versione online dell'app autorizza il suo
+  sito: `sudo bash install.sh https://nome.github.io` (oppure `--allow-origin URL` a mano). Il codice serve comunque.
 - Il traffico non è cifrato e il codice protegge solo delle luci: resta un servizio da rete di casa, da non
   esporre su internet.
 

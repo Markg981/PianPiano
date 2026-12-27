@@ -12,6 +12,7 @@ const Onboarding = lazy(() => import('./screens/Onboarding').then((m) => ({ defa
 const PracticeScreen = lazy(() => import('./screens/PracticeScreen').then((m) => ({ default: m.PracticeScreen })));
 const Progress = lazy(() => import('./screens/Progress').then((m) => ({ default: m.Progress })));
 const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })));
+const About = lazy(() => import('./screens/About').then((m) => ({ default: m.About })));
 const KidHome = lazy(() => import('./kid/KidHome').then((m) => ({ default: m.KidHome })));
 const LearnScreen = lazy(() => import('./screens/LearnScreen').then((m) => ({ default: m.LearnScreen })));
 const ReviewScreen = lazy(() => import('./screens/ReviewScreen').then((m) => ({ default: m.ReviewScreen })));
@@ -25,14 +26,15 @@ import { routeToHash } from './routes';
 import { useApp, type Route } from './state';
 import { tr } from '../i18n';
 
-const NAV: Array<{ label: string; route: Route; match: Route['name'][] }> = [
+/** `later`: sul telefono, dove la barra sta in basso, queste voci si aprono con «Altro». */
+const NAV: Array<{ label: string; route: Route; match: Route['name'][]; later?: boolean }> = [
   { label: tr('Oggi'), route: { name: 'dashboard' }, match: ['dashboard', 'assessment', 'review'] },
   { label: tr('Lezioni'), route: { name: 'lessons' }, match: ['lessons', 'lesson'] },
   { label: tr('Libreria'), route: { name: 'library' }, match: ['library', 'practice', 'learn'] },
   { label: tr('Allenamento'), route: { name: 'train' }, match: ['train'] },
-  { label: tr('Progressi'), route: { name: 'progress' }, match: ['progress'] },
-  { label: tr('Tastiera'), route: { name: 'instrument' }, match: ['instrument'] },
-  { label: tr('Impostazioni'), route: { name: 'settings' }, match: ['settings'] },
+  { label: tr('Progressi'), route: { name: 'progress' }, match: ['progress'], later: true },
+  { label: tr('Tastiera'), route: { name: 'instrument' }, match: ['instrument'], later: true },
+  { label: tr('Impostazioni'), route: { name: 'settings' }, match: ['settings', 'about'], later: true },
 ];
 
 function Screen({ route }: { route: Route }) {
@@ -59,6 +61,8 @@ function Screen({ route }: { route: Route }) {
       return <InstrumentScreen />;
     case 'settings':
       return <Settings />;
+    case 'about':
+      return <About />;
     case 'assessment':
       return <Assessment />;
     case 'onboarding':
@@ -72,6 +76,8 @@ export function App() {
   // Versione nuova già scaricata (solo nella build installabile): la attiva chi usa l'app completa, non un bambino.
   const [update, setUpdate] = useState<(() => void) | null>(null);
   useEffect(() => onUpdateReady((apply) => setUpdate(() => apply)), []);
+  const [more, setMore] = useState(false);
+  useEffect(() => setMore(false), [route]);
   const firstRoute = useRef(true);
 
   useEffect(() => {
@@ -138,17 +144,26 @@ export function App() {
         </div>
         {!onboarding && (
           <>
-            <nav className="nav" aria-label={tr('Sezioni')}>
+            <nav className={`nav${more ? ' open' : ''}`} aria-label={tr('Sezioni')}>
               {NAV.map((item) => (
                 <button
                   key={item.label}
                   type="button"
+                  className={item.later ? 'later' : undefined}
                   aria-current={item.match.includes(route.name) ? 'page' : undefined}
                   onClick={() => navigate(item.route)}
                 >
                   {item.label}
                 </button>
               ))}
+              <button
+                type="button"
+                className={`nav-more${NAV.some((n) => n.later && n.match.includes(route.name)) ? ' here' : ''}`}
+                aria-expanded={more}
+                onClick={() => setMore((v) => !v)}
+              >
+                {tr('Altro')}
+              </button>
             </nav>
             <div className="header-side">
               <button
@@ -183,7 +198,11 @@ export function App() {
           </button>
         </div>
       )}
-      <footer className="app-footer">{tr('{0} {1} · I dati restano su questo dispositivo. Nessuna telemetria.', APP_INFO.name, APP_INFO.version)}</footer>
+      <footer className="app-footer">{tr('{0} {1} · I dati restano su questo dispositivo. Nessuna telemetria.', APP_INFO.name, APP_INFO.version)}{' '}
+        <button type="button" className="link" onClick={() => navigate({ name: 'about' })}>
+          {tr('Informazioni, privacy e licenze')}
+        </button>
+      </footer>
     </div>
   );
 }

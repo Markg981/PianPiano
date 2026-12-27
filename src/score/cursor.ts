@@ -37,3 +37,20 @@ export function unmatchedBeats(stops: number[], beats: number[], eps = 1e-3): nu
     return stops.length === 0 || Math.abs(stops[i] - b) > eps;
   });
 }
+
+/**
+ * Con i ritornelli il cursore del motore di notazione ripassa sugli stessi punti dello spartito.
+ * Qui ogni punto scritto compare una volta sola, con il passo a cui il cursore lo incontra per
+ * la prima volta: per mostrare la seconda volta di una battuta basta tornare a quel passo.
+ */
+export function firstVisits(times: number[], eps = 1e-3): { stops: number[]; steps: number[] } {
+  const order = times.map((t, i) => ({ t, i })).sort((a, b) => a.t - b.t || a.i - b.i);
+  const stops: number[] = [];
+  const steps: number[] = [];
+  for (const { t, i } of order) {
+    if (stops.length > 0 && Math.abs(stops[stops.length - 1] - t) <= eps) continue;
+    stops.push(t);
+    steps.push(i);
+  }
+  return { stops, steps };
+}

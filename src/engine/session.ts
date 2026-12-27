@@ -11,6 +11,7 @@ import {
   type MeasureLoop,
 } from '../music/timeline';
 import type { NoteSource } from '../midi/input';
+import { DynamicsMeter, dynamicsPlan, type DynamicsPlan } from './dynamics';
 import { pickRetryPassages } from './passages';
 import { TimedEngine } from './timed';
 import { TouchMeter, touchPlan, type TouchPlan } from './touch';
@@ -116,7 +117,11 @@ export class PracticeSession {
   /** Legato e staccato: che cosa chiede lo spartito e come sono stati suonati (vedi `touch.ts`). */
   private touchPlan: TouchPlan = { staccato: new Map(), links: [] };
   private readonly touch = new TouchMeter();
+  private dynamicsPlan: DynamicsPlan = { regions: [], hairpins: [] };
+  private readonly dynamics = new DynamicsMeter();
   private inputLagMs: number;
+  /** Ritardo misurato con la taratura: si toglie dall'orario di ogni nota in «A tempo». */
+  private latencyMs = 0;
   /** Punto (in battiti) da cui è partito il primo giro del tentativo in corso. */
   private firstPassStartBeat = 0;
   private snapshot!: SessionSnapshot;
@@ -180,14 +185,24 @@ export class PracticeSession {
     if (!this.timed || (this.status !== 'running' && this.status !== 'countin')) return null;
     if (this.opts.anyPitch) return { midis: [], chords: [], any: true };
     const window = (this.opts.matchWindowMs ?? PRACTICE_CONFIG.matchWindowMs) + 140;
-    const chords = this.timed.pendingAround(this.clock.now(), window + this.inputLagMs, window);
+    const chords = this.timed.pendingAround(this.clock.now(), window + this.waitForNotesMs, window);
     return chords.length > 0 ? { midis: [...new Set(chords.flat())], chords, any: false } : null;
+  }
+
+  private get waitForNotesMs(): number {
+    return this.inputLagMs + Math.max(0, this.latencyMs);
+  }
+
+  /** Taratura del ritardo (vedi `engine/latency`): positivo se le note arrivano tardi. */
+  setLatency(ms: number): void {
+    this.latencyMs = ms;
+    if (this.timed) this.timed.inputLagMs = this.waitForNotesMs;
   }
 
   /** Le note arrivano in ritardo di circa `ms` (microfono) oppure subito (0: cavo, tasti a schermo). */
   setInputLag(ms: number): void {
     this.inputLagMs = Math.max(0, ms);
-    if (this.timed) this.timed.inputLagMs = this.inputLagMs;
+    if (this.timed) this.timed.inputLagMs = this.waitForNotesMs;
   }
 
   // ---- impostazioni ------------------------------------------------------
@@ -275,7 +290,7 @@ export class PracticeSession {
         onTimeToleranceMs: this.opts.onTimeToleranceMs ?? PRACTICE_CONFIG.onTimeToleranceMs,
         matchWindowMs: this.opts.matchWindowMs ?? PRACTICE_CONFIG.matchWindowMs,
         anyPitch: this.opts.anyPitch,
-        inputLagMs: this.inputLagMs,
+        inputLagMs: this.waitForNotesMs,
       });
       this.timed.start(now);
       this.status = 'countin';
@@ -354,7 +369,7 @@ export class PracticeSession {
 
   // ---- ingresso note -----------------------------------------------------
 
-  handleNoteOn(midi: number, timeMs: number = this.clock.now(), source: NoteSource = 'midi'): void {
+  handleNoteOn(midi: number, timeMs: number = this.clock.now(), source: NoteSource = 'midi', velocity?: number): void {
     if (this.mode === 'wait') {
       if (this.status === 'ready') this.start();
       if (this.status !== 'running' || !this.wait) return;
@@ -365,7 +380,7 @@ export class PracticeSession {
         if (ev.type === 'wrong') this.setFeedback('wrong', midi);
         else if (ev.type === 'progress' || ev.type === 'advance') {
           this.setFeedback('ok', midi);
-          if (expected) this.noteTouch(expected.onset, midi, timeMs, source);
+          if (expected) this.noteTouch(expected.onset, midi, timeMs, source, velocity);
         } else if (ev.type === 'finished') {
           this.closeActiveSpan(this.clock.now());
           this.status = 'finished';
@@ -376,13 +391,13 @@ export class PracticeSession {
       return;
     }
     if (!this.timed || (this.status !== 'running' && this.status !== 'countin')) return;
-    const events = this.timed.noteOn(midi, timeMs);
+    const events = this.timed.noteOn(midi, timeMs - this.latencyMs);
     if (events.length === 0) return;
     if (source === 'demo') this.usedDemo = true;
     for (const ev of events) {
       if (ev.type === 'hit') {
         this.setFeedback(ev.target.timing === 'on-time' ? 'ok' : ev.target.timing === 'early' ? 'early' : 'late', midi);
-        this.noteTouch(ev.target.beat, ev.target.midi, timeMs, source);
+        this.noteTouch(ev.target.beat, ev.target.midi, timeMs, source, velocity);
       } else if (ev.type === 'extra') {
         this.setFeedback('extra', midi);
       }
@@ -395,9 +410,16 @@ export class PracticeSession {
     if (source === 'midi') this.touch.release(midi, timeMs);
   }
 
-  private noteTouch(onset: number, midi: number, timeMs: number, source: NoteSource): void {
+  private noteTouch(onset: number, midi: number, timeMs: number, source: NoteSource, velocity?: number): void {
     if (source === 'midi') this.touch.hit(onset, midi, timeMs);
     else this.touch.spoil();
+    if (source === 'midi' && velocity !== undefined) this.dynamics.hit(onset, velocity);
+    else this.dynamics.spoil();
+  }
+
+  /** Lo spartito ha segni di dinamica da confrontare. */
+  asksDynamics(): boolean {
+    return this.dynamicsPlan.regions.length > 1 || this.dynamicsPlan.hairpins.length > 0;
   }
 
   /** Lo spartito, per le mani scelte, chiede legato o staccato da qualche parte. */
@@ -444,8 +466,10 @@ export class PracticeSession {
   result(): AttemptResult | null {
     const durationMs = this.activeMs + (this.startedAt !== null ? this.clock.now() - this.startedAt : 0);
     const touch = this.touch.report(this.touchPlan, this.bpm, this.clock.now());
+    const dynamics = this.dynamics.report(this.dynamicsPlan);
     const base = {
       ...(touch ? { touch } : {}),
+      ...(dynamics ? { dynamics } : {}),
       mode: this.mode,
       hands: this.hands,
       bpm: this.bpm,
@@ -517,6 +541,8 @@ export class PracticeSession {
     this.steps = buildSteps(this.score, this.hands);
     this.touchPlan = touchPlan(this.score, this.hands);
     this.touch.reset();
+    this.dynamicsPlan = dynamicsPlan(this.score);
+    this.dynamics.reset();
     const range = this.rangeBeats();
     this.positionBeat = Math.max(range.start, Math.min(this.positionBeat, range.end));
     this.timed = null;

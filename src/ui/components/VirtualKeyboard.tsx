@@ -1,4 +1,5 @@
 import { memo, useId, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { handLetter } from '../../i18n';
 import { demoCodeForMidi, demoKeyLabel } from '../../midi/demo';
@@ -174,7 +175,7 @@ function VirtualKeyboardImpl({
 
   return (
     <div className="kbd-wrap">
-      <div className="kbd-stage" style={{ minWidth: whiteCount * 20, maxWidth: whiteCount * 44 }}>
+      <div className="kbd-stage" style={{ minWidth: whiteCount * 20, maxWidth: whiteCount * 44, '--kbd-ratio': (width / totalH).toFixed(3) } as CSSProperties}>
       <svg
         className="kbd"
         viewBox={`0 0 ${width} ${totalH}`}

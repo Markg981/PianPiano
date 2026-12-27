@@ -1,18 +1,23 @@
 import type { PieceSpec } from './dsl';
+import { EDITION_PIECES } from './editions';
+import { ADVANCED_PIECES } from './pieces-advanced';
+import { ORIGINAL_ARR, ORIGINAL_AUTHOR, ORIGINAL_LICENSE, ORIGINAL_SOURCE, OWN_ARR } from './provenance';
 
 /**
  * Sorgenti dei brani del pacchetto base. Da qui `npm run content:build` genera i file
  * MusicXML e il manifesto in `src/content/packs/base/`: l'app legge solo quelli,
  * passando dallo stesso importatore usato per i file dell'utente.
  *
- * Regole di provenienza: solo studi originali scritti per questa app oppure melodie
- * di pubblico dominio in un arrangiamento elementare scritto per questa app.
+ * Regole di provenienza: studi originali scritti per questa app (qui e in `pieces-advanced.ts`),
+ * melodie di pubblico dominio in un arrangiamento elementare scritto per questa app e, dal quinto
+ * livello, brani d'autore presi dalle edizioni di pubblico dominio del Mutopia Project
+ * (vedi `editions.ts`).
  * Nessuna edizione commerciale è stata copiata.
  */
 export interface PieceSource {
   id: string;
-  /** 1 = primissimi passi … 5 = fine del percorso base. */
-  level: 1 | 2 | 3 | 4 | 5;
+  /** Difficoltà da 1 (primissimi passi) a 10, sulla stessa scala usata per i brani importati. */
+  level: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
   skills: string[];
   /** Autore della melodia o "PianPiano" per gli studi originali. */
   author: string;
@@ -26,13 +31,8 @@ export interface PieceSource {
   spec: PieceSpec;
 }
 
-const ORIGINAL_AUTHOR = 'PianPiano';
-const ORIGINAL_SOURCE = 'Studio originale scritto per questa app.';
-const ORIGINAL_LICENSE = 'Originale del progetto, messo a disposizione con licenza CC0 1.0.';
-const ORIGINAL_ARR = 'Composizione originale di PianPiano.';
-const OWN_ARR = 'Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.';
 
-export const PIECE_SOURCES: PieceSource[] = [
+const BASIC_PIECES: PieceSource[] = [
   {
     id: 'studio-prova',
     level: 1,
@@ -660,3 +660,6 @@ export const PIECE_SOURCES: PieceSource[] = [
     },
   },
 ];
+
+/** Tutti i brani del pacchetto base, nell'ordine in cui compaiono nel manifesto. */
+export const PIECE_SOURCES: PieceSource[] = [...BASIC_PIECES, ...ADVANCED_PIECES, ...EDITION_PIECES];

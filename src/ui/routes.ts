@@ -15,6 +15,7 @@ const PLAIN: Array<[Route['name'], string]> = [
   ['progress', 'progressi'],
   ['instrument', 'tastiera'],
   ['settings', 'impostazioni'],
+  ['about', 'informazioni'],
   ['onboarding', 'nuovo-profilo'],
   ['assessment', 'valutazione'],
 ];

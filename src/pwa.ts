@@ -20,7 +20,7 @@ function announce(worker: ServiceWorker): void {
 
 export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-  window.addEventListener('load', () => {
+  const register = () => {
     void navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`)
       .then((registration) => {
@@ -44,5 +44,8 @@ export function registerServiceWorker(): void {
       reloaded = true;
       window.location.reload();
     });
-  });
+  };
+  // L'app parte dopo le traduzioni: a quel punto «load» può essere già passato.
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register, { once: true });
 }

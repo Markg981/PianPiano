@@ -131,8 +131,10 @@ export interface TrainingState {
   touch?: Touch;
   rhythm?: number;
   daily?: { day: string; items: DailyItem[]; done: string[] };
-  /** Giorni in cui si è suonato, dal più recente (al massimo 60). */
+  /** Giorni in cui si è suonato, dal più recente (al massimo 200). */
   days?: string[];
+  /** Giorni alla settimana in cui ci si propone di suonare. */
+  weekGoal?: number;
 }
 
 /** Esecuzione registrata: solo note, niente audio. */

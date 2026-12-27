@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { writeWav } from '../../audio/wav';
+import { writeMidi } from '../../music/midi-file/write';
+import { localDay } from '../../training/daily';
+import { download, safeFileName } from '../download';
 import { newId } from '../../instruments/profile';
 import type { Recording } from '../../storage/types';
 import { Recorder, recordingEvents } from '../../training/recorder';
@@ -14,6 +18,8 @@ export function Recordings() {
   const [on, setOn] = useState(false);
   const [count, setCount] = useState(0);
   const [playing, setPlaying] = useState<string | null>(null);
+  const [making, setMaking] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [asking, setAsking] = useState<string | null>(null);
   const playingRef = useRef<string | null>(null);
   useDemoKeys(hub, 60, 36, 96);
@@ -52,6 +58,22 @@ export function Recordings() {
     }
   };
 
+  const fileName = (r: Recording) => safeFileName(`${r.title} ${localDay(r.at)}`);
+  const saveMidi = (r: Recording) => download(`${fileName(r)}.mid`, writeMidi(r.notes, r.title), 'audio/midi');
+  const saveWav = async (r: Recording) => {
+    setMaking(r.id);
+    setFailed(false);
+    try {
+      const buffer = await synth.render(recordingEvents(r));
+      if (!buffer) throw new Error('render');
+      download(`${fileName(r)}.wav`, writeWav([buffer.getChannelData(0), buffer.getChannelData(1)], buffer.sampleRate), 'audio/wav');
+    } catch {
+      setFailed(true);
+    } finally {
+      setMaking(null);
+    }
+  };
+
   // Stesso brano registrato in giorni lontani: è lì che si sentono i progressi.
   const pairs = useMemo(() => {
     const by = new Map<string, Recording[]>();
@@ -72,6 +94,16 @@ export function Recordings() {
         <button type="button" className="btn small" aria-label={`${playing === r.id ? tr('Ferma') : tr('Ascolta')}: ${r.title}, ${formatDate(r.at)}`} onClick={() => play(r)}>
           {playing === r.id ? tr('Ferma') : tr('Ascolta')}
         </button>
+        {!label && (
+          <>
+            <button type="button" className="btn small ghost" aria-label={tr('Scarica come MIDI: {0}, {1}', r.title, formatDate(r.at))} onClick={() => saveMidi(r)}>
+              MIDI
+            </button>
+            <button type="button" className="btn small ghost" disabled={making !== null} aria-label={tr('Scarica come WAV: {0}, {1}', r.title, formatDate(r.at))} onClick={() => void saveWav(r)}>
+              {making === r.id ? '…' : 'WAV'}
+            </button>
+          </>
+        )}
         {!label &&
           (asking === r.id ? (
             <>
@@ -120,6 +152,12 @@ export function Recordings() {
       )}
       <section className="card">
         <h2>{tr('Tutte le registrazioni')}</h2>
+        {recordings.length > 0 && <p className="small muted">{tr('Puoi scaricarle: MIDI per aprirle in un programma di musica, WAV per ascoltarle o mandarle a qualcuno.')}</p>}
+        {failed && (
+          <p className="banner error" role="alert">
+            {tr('Non sono riuscito a preparare il file audio su questo dispositivo. Il file MIDI funziona sempre.')}
+          </p>
+        )}
         {recordings.length ? <ul className="list">{recordings.map((r) => row(r))}</ul> : <p>{tr('Qui trovi le registrazioni che conservi, dalla più recente.')}</p>}
       </section>
     </>

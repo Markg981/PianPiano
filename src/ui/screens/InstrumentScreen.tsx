@@ -13,6 +13,7 @@ import {
 } from '../../instruments/profile';
 import type { CalibrationState, InstrumentProfile } from '../../instruments/profile';
 import { MIDDLE_C, midiLabel } from '../../music/pitch';
+import { LatencyCard } from '../components/LatencyCard';
 import { ConnectPanel } from '../components/ConnectPanel';
 import { VirtualKeyboard } from '../components/VirtualKeyboard';
 import { formatDate } from '../labels';
@@ -144,6 +145,8 @@ export function InstrumentScreen() {
             ))}
         </div>
       </section>
+
+      <LatencyCard />
 
       <section className="card" aria-labelledby="ins-saved">
         <h2 id="ins-saved">{tr('I tuoi strumenti')}</h2>

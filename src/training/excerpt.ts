@@ -37,11 +37,29 @@ export function excerpt(score: Score, range: MeasureLoop): Score {
       soundingDuration: cutBefore ? snap(chainEnd(n) - n.onset) : snap(Math.min(n.soundingDuration, to - n.onset)),
     };
   });
+  // Un ritaglio è una sequenza lineare: i segni di forma del brano intero non valgono più.
+  const { form: _form, dynamics: whole, ...rest } = score;
+  void _form;
+  const dynamics = whole && {
+    // Il segno in vigore all'inizio del ritaglio resta scritto sulla sua prima nota.
+    marks: [
+      ...whole.marks.filter((d) => d.onset < from - EPS).slice(-1).map((d) => ({ ...d, onset: 0 })),
+      ...whole.marks.filter((d) => d.onset >= from - EPS && d.onset < to - EPS).map((d) => ({ ...d, onset: snap(d.onset - from) })),
+    ],
+    hairpins: whole.hairpins
+      .filter((h) => h.end > from + EPS && h.start < to - EPS)
+      .map((h) => ({ ...h, start: snap(Math.max(from, h.start) - from), end: snap(Math.min(to, h.end) - from) })),
+  };
   return {
-    ...score,
-    measures: score.measures.slice(start, end + 1).map((m, i) => ({ ...m, index: i, start: snap(m.start - from) })),
+    ...rest,
+    measures: score.measures.slice(start, end + 1).map(({ written: _w, pass: _p, ...m }, i) => {
+      void _w;
+      void _p;
+      return { ...m, index: i, start: snap(m.start - from) };
+    }),
     notes,
     totalBeats: snap(to - from),
     issues: score.issues.filter((i) => i.severity !== 'sequence'),
+    ...(dynamics && (dynamics.marks.length || dynamics.hairpins.length) ? { dynamics } : {}),
   };
 }

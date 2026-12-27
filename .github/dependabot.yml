@@ -1,0 +1,14 @@
+# Una proposta al mese, tutta insieme: GitHub apre una pull request e «Controllo» la prova.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      librerie:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

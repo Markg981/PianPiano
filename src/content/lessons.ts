@@ -2,12 +2,14 @@ import type { PieceSpec } from './dsl';
 import type { GuideView, PracticeMode } from '../engine/types';
 import type { KeyLabelMode } from '../storage/types';
 import { tr } from '../i18n';
+import { FINGERS_NOTE, TOUCH_NOTE } from './lesson-notes';
+import { ADVANCED_LESSONS, ADVANCED_UNITS } from './lessons-advanced';
 
 /**
- * Percorso didattico: 16 unità, 32 lezioni. Ogni lezione ha obiettivo, spiegazione breve,
+ * Percorso didattico: 32 unità, 64 lezioni (qui le prime 16 unità, in `lessons-advanced.ts` le altre). Ogni lezione ha obiettivo, spiegazione breve,
  * esempio ascoltabile, esercizio guidato, mini-verifica e consiglio successivo.
  *
- * Numerazione: `unit` va da 1 a 16 (come la vede l'allievo). Nel profilo, `startUnit`
+ * Numerazione: `unit` va da 1 a 32 (come la vede l'allievo). Nel profilo, `startUnit`
  * è invece 0-based: unità di partenza = `startUnit + 1`.
  *
  * Gli esercizi usano gli stessi motori di pratica dei brani: sono dati, non codice.
@@ -54,7 +56,7 @@ export interface Lesson {
   suggestedPieceId?: string;
 }
 
-export const UNITS: Array<{ unit: number; title: string; summary: string }> = [
+const BASIC_UNITS: Array<{ unit: number; title: string; summary: string }> = [
   { unit: 1, title: tr('Orientarsi sulla tastiera'), summary: tr('Gruppi di tasti neri e il Do.') },
   { unit: 2, title: tr('Posizione della mano e dita'), summary: tr('Cinque dita su cinque tasti, una mano alla volta.') },
   { unit: 3, title: tr('Prime sequenze'), summary: tr('Brevi frasi con la destra e con la sinistra.') },
@@ -73,15 +75,7 @@ export const UNITS: Array<{ unit: number; title: string; summary: string }> = [
   { unit: 16, title: tr('L’accompagnamento che si muove'), summary: tr('Accordi spezzati e basso albertino: la sinistra accompagna senza fermarsi.') },
 ];
 
-const FINGERS_NOTE =
-  tr('L\'app riceve solo quali tasti premi: non può vedere quali dita usi né la postura. ') +
-  tr('Le indicazioni su dita e posizione sono consigli da controllare da te, o con un insegnante.');
-
-/** Ciò che riguarda la durata e il peso di ogni nota: l'app riceve gli attacchi, il resto si ascolta. */
-const TOUCH_NOTE =
-  tr('Con il microfono l’app non può sapere quando lasci un tasto: legato e staccato vengono misurati solo con la tastiera collegata con il cavo, e li trovi nel risultato alla voce «Il tocco». In ogni caso ascoltati: «Guarda e ascolta» ti fa sentire come dovrebbe suonare.');
-
-export const LESSONS: Lesson[] = [
+const BASIC_LESSONS: Lesson[] = [
   {
     id: 'u1-gruppi-neri',
     unit: 1,
@@ -1315,6 +1309,10 @@ export const LESSONS: Lesson[] = [
     suggestedPieceId: 'base/sonatina-del-mattino',
   },
 ];
+
+/** Tutte le unità e tutte le lezioni, dal primo all'ottavo livello. */
+export const UNITS: Array<{ unit: number; title: string; summary: string }> = [...BASIC_UNITS, ...ADVANCED_UNITS];
+export const LESSONS: Lesson[] = [...BASIC_LESSONS, ...ADVANCED_LESSONS];
 
 export function findLesson(id: string): Lesson | null {
   return LESSONS.find((l) => l.id === id) ?? null;

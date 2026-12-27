@@ -1,3 +1,4 @@
+import { velocityAt } from '../music/dynamics';
 import type { HandSelection, Score } from '../music/model';
 import { handOfStaff } from '../music/timeline';
 import { PianoBank, pianoGain, type PianoHit } from './piano';
@@ -35,10 +36,12 @@ export function previewEvents(score: Score, bpm: number = score.tempoBpm, hands:
   for (const note of score.notes) {
     if (note.rest || note.midi === undefined || note.tieStop) continue;
     if (hands !== 'both' && handOfStaff(score, note.staff) !== hands) continue;
+    const velocity = velocityAt(score, note.onset);
     events.push({
       midi: note.midi,
       startSec: note.onset * secPerBeat,
       durSec: Math.max(0.05, note.soundingDuration * secPerBeat * (note.staccato ? STACCATO_LENGTH : 1)),
+      ...(velocity !== undefined ? { velocity } : {}),
     });
   }
   events.sort((a, b) => a.startSec - b.startSec || a.midi - b.midi);
@@ -125,7 +128,7 @@ export class Synth {
     return this.ctx ? this.ctx.currentTime : null;
   }
 
-  private sampleVoice(ctx: AudioContext, hit: PianoHit, midi: number, velocity: number, when: number, durSec: number | null, out: AudioNode): Voice {
+  private sampleVoice(ctx: BaseAudioContext, hit: PianoHit, midi: number, velocity: number, when: number, durSec: number | null, out: AudioNode): Voice {
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.85 * pianoGain(velocity), when);
     const source = ctx.createBufferSource();
@@ -145,7 +148,7 @@ export class Synth {
     return voice;
   }
 
-  private makeVoice(ctx: AudioContext, midi: number, velocity: number, when: number, durSec: number | null, out: AudioNode = this.master!): Voice {
+  private makeVoice(ctx: BaseAudioContext, midi: number, velocity: number, when: number, durSec: number | null, out: AudioNode = this.master!): Voice {
     const hit = this.sound === 'piano' ? this.piano.pick(midi, velocity) : null;
     if (hit) return this.sampleVoice(ctx, hit, midi, velocity, when, durSec, out);
     const gain = ctx.createGain();
@@ -174,7 +177,7 @@ export class Synth {
     return voice;
   }
 
-  private release(ctx: AudioContext, voice: Voice, when: number): void {
+  private release(ctx: BaseAudioContext, voice: Voice, when: number): void {
     const t = Math.max(when, ctx.currentTime);
     try {
       voice.gain.gain.cancelScheduledValues(t);
@@ -275,6 +278,29 @@ export class Synth {
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     }
     return this.noise;
+  }
+
+  /**
+   * Suona una registrazione «in silenzio», in memoria, con il timbro scelto: serve a scaricarla
+   * come file audio. Aspetta i campioni del pianoforte, ma non all'infinito.
+   */
+  async render(events: PreviewEvent[], sampleRate = 44100): Promise<AudioBuffer | null> {
+    if (events.length === 0 || typeof OfflineAudioContext === 'undefined') return null;
+    if (!this.ensure()) return null;
+    for (let i = 0; this.sound === 'piano' && this.piano.getStatus() === 'loading' && i < 100; i++) await new Promise((r) => setTimeout(r, 100));
+    const seconds = Math.max(...events.map((e) => e.startSec + e.durSec)) + 1.5;
+    const ctx = new OfflineAudioContext(2, Math.ceil(seconds * sampleRate), sampleRate);
+    const master = ctx.createGain();
+    master.gain.value = 0.5;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -8;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.12;
+    master.connect(limiter).connect(ctx.destination);
+    for (const e of events) this.makeVoice(ctx, e.midi, e.velocity ?? 80, 0.05 + e.startSec, e.durSec, master);
+    return ctx.startRendering();
   }
 
   /** Fanfara dei traguardi: più stelle, più note che salgono. */

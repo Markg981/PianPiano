@@ -3,6 +3,7 @@ import type { HandSelection } from '../../music/model';
 import type { AttemptRecord } from '../../storage/types';
 import { MilestonesCard } from '../components/Milestones';
 import { formatDate, HANDS_LABELS, MODE_LABELS, plural, VIEW_LABELS } from '../labels';
+import { WeekCard } from '../components/WeekCard';
 import { useApp } from '../state';
 import { tr } from '../../i18n';
 
@@ -80,6 +81,8 @@ export function Progress() {
           {tr('Rallentare, usare gli aiuti o ripetere un passaggio non abbassa nessun punteggio: qui trovi solo ciò che hai fatto.')}
         </p>
       </section>
+
+      <WeekCard full />
 
       <MilestonesCard />
 
@@ -210,10 +213,10 @@ export function Progress() {
       <section className="card" aria-labelledby="prog-limits">
         <h2 id="prog-limits">{tr('Cosa viene misurato e cosa no')}</h2>
         <p>
-          <b>{tr('Misurato:')}</b> {tr('quali tasti premi (numero MIDI) e, in modalità «A tempo», quando li premi rispetto al battito.')}
+          <b>{tr('Misurato:')}</b> {tr('quali tasti premi e, in modalità «A tempo», quando li premi rispetto al battito. Con la tastiera collegata con il cavo, anche legato, staccato e dinamica.')}
         </p>
         <p>
-          <b>{tr('Non misurato:')}</b> {tr('dinamica, legato, uso del pedale, diteggiatura e postura. Dal segnale MIDI l’app non può sapere con quale dito suoni: i consigli sulle dita sono indicazioni, non una valutazione.')}
+          <b>{tr('Non misurato:')}</b> {tr('uso del pedale, diteggiatura e postura. L’app non può sapere con quale dito suoni: i consigli sulle dita sono indicazioni, non una valutazione.')}
         </p>
       </section>
     </div>

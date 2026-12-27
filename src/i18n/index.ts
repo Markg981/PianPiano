@@ -30,7 +30,9 @@ export const ALL_LOCALES: LocaleInfo[] = [
   { id: 'pt', name: 'Português', tag: 'pt-BR', naming: 'it', hands: { R: 'D', L: 'E' } },
 ];
 
-const STORAGE_KEY = 'pianova.lang';
+const STORAGE_KEY = 'pianpiano.lang';
+/** La stessa scelta, fatta quando l'app si chiamava Pianova. */
+const OLD_STORAGE_KEY = 'pianova.lang';
 const loaders = import.meta.glob('./locales/*.json', { import: 'default' }) as Record<string, () => Promise<Record<string, string>>>;
 const loaderOf = (id: Locale) => loaders[`./locales/${id}.json`];
 
@@ -147,15 +149,17 @@ async function usedBefore(): Promise<boolean> {
 /** Da chiamare prima di caricare il resto dell'app. */
 export async function initI18n(): Promise<Locale> {
   let saved: string | null = null;
+  let old: string | null = null;
   let canStore = true;
   try {
     saved = window.localStorage.getItem(STORAGE_KEY);
+    old = window.localStorage.getItem(OLD_STORAGE_KEY);
   } catch {
     // Archivio del browser non disponibile: si usa la lingua del browser, senza ricordarla.
     canStore = false;
   }
   // Senza una scelta salvata, chi usava già l'app resta in italiano; chi arriva ora parte dalla lingua del browser.
-  const stored = saved === null && canStore && (await usedBefore()) ? 'it' : saved;
+  const stored = saved ?? old ?? (canStore && (await usedBefore()) ? 'it' : null);
   const wanted = pickLocale(stored, navigator.languages ?? [navigator.language], LOCALES.map((l) => l.id));
   // La lingua decisa si ricorda subito: da qui in poi cambia solo se la cambia chi usa l'app.
   if (canStore && saved !== wanted) {

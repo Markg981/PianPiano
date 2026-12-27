@@ -8,3 +8,5 @@ Thumbs.db
 __pycache__/
 audio/.venv/
 audio/models/
+test-results/
+playwright-report/

@@ -12,6 +12,8 @@ interface Props {
   rhythmOnly?: boolean;
   /** Lo spartito chiede legato o staccato (archi, puntini) nelle mani suonate. */
   touchAsked?: boolean;
+  /** Lo spartito ha segni di dinamica da confrontare. */
+  dynamicsAsked?: boolean;
   suggestions: Suggestion[];
   onRetry: () => void;
   onPassage: (passage: RetryPassage) => void;
@@ -22,7 +24,7 @@ interface Props {
  * Risultato di un tentativo: numeri separati e spiegati (niente percentuale unica),
  * 1–3 passaggi da riprovare con azione diretta, e ciò che l'app non misura.
  */
-export function ResultPanel({ result, rhythmOnly, touchAsked, suggestions, onRetry, onPassage, onApply }: Props) {
+export function ResultPanel({ result, rhythmOnly, touchAsked, dynamicsAsked, suggestions, onRetry, onPassage, onApply }: Props) {
   const timed = result.mode === 'timed';
   const clean = result.wrongNotes === 0 && result.missed === 0 && result.correctNotes === result.expectedNotes;
   const noun = rhythmOnly ? tr('Attacchi riusciti') : tr('Note giuste');
@@ -31,6 +33,7 @@ export function ResultPanel({ result, rhythmOnly, touchAsked, suggestions, onRet
   const fromLater = !result.completed && result.passes > 0 && result.startMeasureNumber !== undefined;
   const reachedEnd = result.completed || fromLater;
   const touch = result.touch;
+  const dynamics = result.dynamics;
   // Sotto questa parte di passaggi riusciti arriva il consiglio su come correggere il tocco.
   const weak = (c: { ok: number; total: number } | undefined) => !!c && c.ok < c.total * TOUCH_ADVICE_BELOW;
 
@@ -115,6 +118,26 @@ export function ResultPanel({ result, rhythmOnly, touchAsked, suggestions, onRet
         <p className="small muted">{tr('Legato e staccato non sono stati misurati: servono la tastiera collegata con il cavo e almeno tre passaggi suonati. Ascoltali tu.')}</p>
       )}
 
+      {dynamics && (
+        <div className="touch-result">
+          <h4>{tr('La dinamica')}</h4>
+          <ul className="stat-list">
+            <li>
+              <b>{tr('{0} su {1}', dynamics.ok, dynamics.total)}</b>
+              {tr('Cambi di dinamica che si sentono')}
+            </li>
+          </ul>
+          <p className="small">
+            {dynamics.ok / dynamics.total < 0.8
+              ? tr('Esagera la differenza: nel piano abbassa il tasto lentamente, nel forte lascia cadere il peso del braccio. Chi ascolta deve accorgersi del cambio senza guardare lo spartito.')
+              : tr('Piano e forte si distinguono come sono scritti.')}
+          </p>
+        </div>
+      )}
+      {!dynamics && dynamicsAsked && (
+        <p className="small muted">{tr('La dinamica non è stata misurata: servono la tastiera collegata con il cavo, con la risposta al tocco attiva, e almeno tre note per ogni tratto. Ascoltala tu.')}</p>
+      )}
+
       {result.passages.length > 0 ? (
         <div>
           <h4>{tr('Da riprovare')}</h4>
@@ -155,9 +178,13 @@ export function ResultPanel({ result, rhythmOnly, touchAsked, suggestions, onRet
       </div>
 
       <p className="small muted">
-        {touch
-          ? tr('Cosa non misuriamo qui: dinamica (si allena in Allenamento), pedale, diteggiatura e postura. Rallentare o chiedere aiuto non abbassa nessun punteggio.{0}{1}', result.demo ? tr(' Tentativo svolto in modalità demo (tastiera virtuale o tasti del computer).') : '', result.transposedBy !== 0 ? tr(' Versione trasposta: {0}.', transposeLabel(result.transposedBy)) : '')
-          : tr('Cosa non misuriamo qui: dinamica (si allena in Allenamento), legato, pedale, diteggiatura e postura. Rallentare o chiedere aiuto non abbassa nessun punteggio.{0}{1}', result.demo ? tr(' Tentativo svolto in modalità demo (tastiera virtuale o tasti del computer).') : '', result.transposedBy !== 0 ? tr(' Versione trasposta: {0}.', transposeLabel(result.transposedBy)) : '')}
+        {dynamics && touch
+          ? tr('Cosa non misuriamo qui: pedale, diteggiatura e postura. Rallentare o chiedere aiuto non abbassa nessun punteggio.{0}{1}', result.demo ? tr(' Tentativo svolto in modalità demo (tastiera virtuale o tasti del computer).') : '', result.transposedBy !== 0 ? tr(' Versione trasposta: {0}.', transposeLabel(result.transposedBy)) : '')
+          : dynamics
+            ? tr('Cosa non misuriamo qui: legato, pedale, diteggiatura e postura. Rallentare o chiedere aiuto non abbassa nessun punteggio.{0}{1}', result.demo ? tr(' Tentativo svolto in modalità demo (tastiera virtuale o tasti del computer).') : '', result.transposedBy !== 0 ? tr(' Versione trasposta: {0}.', transposeLabel(result.transposedBy)) : '')
+            : touch
+              ? tr('Cosa non misuriamo qui: dinamica (si allena in Allenamento), pedale, diteggiatura e postura. Rallentare o chiedere aiuto non abbassa nessun punteggio.{0}{1}', result.demo ? tr(' Tentativo svolto in modalità demo (tastiera virtuale o tasti del computer).') : '', result.transposedBy !== 0 ? tr(' Versione trasposta: {0}.', transposeLabel(result.transposedBy)) : '')
+              : tr('Cosa non misuriamo qui: dinamica (si allena in Allenamento), legato, pedale, diteggiatura e postura. Rallentare o chiedere aiuto non abbassa nessun punteggio.{0}{1}', result.demo ? tr(' Tentativo svolto in modalità demo (tastiera virtuale o tasti del computer).') : '', result.transposedBy !== 0 ? tr(' Versione trasposta: {0}.', transposeLabel(result.transposedBy)) : '')}
       </p>
     </section>
   );

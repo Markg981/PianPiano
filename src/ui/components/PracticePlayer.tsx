@@ -10,6 +10,7 @@ import type { AttemptResult, GuideView, PracticeMode, RetryPassage } from '../..
 import { buildFrame, ledsForKey } from '../../leds/frame';
 import { fingeringPlan, handPoses } from '../../music/fingering';
 import type { HandSelection, PracticeStep, Score } from '../../music/model';
+import { writtenBeat } from '../../music/form';
 import { scoreToMusicXml } from '../../music/musicxml/serialize';
 import { keyName, midiName, midiNameWithOctave, mod, referenceTonic } from '../../music/pitch';
 import { hasBothHands, measureAt, midiRangeOf, stepIndexAtOrBefore } from '../../music/timeline';
@@ -27,6 +28,8 @@ import { ResultPanel } from './ResultPanel';
 import { ScoreView } from './ScoreView';
 import { demoKeyLetters } from '../../midi/demo';
 import { useDemoKeys } from './useDemoKeys';
+import { useFocusMode, useShortScreen } from '../useFocusMode';
+import { useScreenAwake } from '../wakeLock';
 import { VirtualKeyboard } from './VirtualKeyboard';
 import type { ExpectedKey } from './VirtualKeyboard';
 import { handLetter, localeInfo, tr } from '../../i18n';
@@ -126,7 +129,7 @@ export function PracticePlayer({
   pieceId,
   simple,
 }: Props) {
-  const { hub, manager, micManager, mic, micSettings, hears, synth, midi, profile, range, updateProfile, leds, ledClient, saveRecording } = useApp();
+  const { hub, manager, micManager, mic, micSettings, hears, synth, midi, profile, range, latency, latencyPath, updateProfile, leds, ledClient, saveRecording } = useApp();
   const prefs = profile?.prefs ?? FALLBACK_PREFS;
   const naming = profile?.naming ?? localeInfo().naming;
   const letters = demoKeyLetters();
@@ -178,6 +181,9 @@ export function PracticePlayer({
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [flash, setFlash] = useState<number | null>(null);
   const rootRef = useRef<HTMLElement | null>(null);
+  const [focus, toggleFocus] = useFocusMode(rootRef);
+  // Di traverso sul telefono l'altezza è poca: spartito più piccolo e niente mani disegnate.
+  const compact = useShortScreen() && focus;
 
   const metronomeRef = useRef(metronome);
   metronomeRef.current = metronome;
@@ -237,8 +243,8 @@ export function PracticePlayer({
   const lit = previewing || aids.highlight || (waitingOn !== null && stuckAt === waitingOn);
   const visibleKeys = useMemo(() => (lit ? expected : new Map<number, ExpectedKey>()), [lit, expected]);
   const poses = useMemo(
-    () => (showHands && !anyPitch && (aids.hands || previewing) ? handPoses(steps, shownStep?.index ?? snap.step?.index ?? 0, plan) : undefined),
-    [showHands, anyPitch, aids.hands, previewing, steps, shownStep, snap.step, plan],
+    () => (showHands && !compact && !anyPitch && (aids.hands || previewing) ? handPoses(steps, shownStep?.index ?? snap.step?.index ?? 0, plan) : undefined),
+    [showHands, compact, anyPitch, aids.hands, previewing, steps, shownStep, snap.step, plan],
   );
   // Accordo incompleto: passata la finestra di tolleranza le note già premute non valgono più,
   // quindi il segno ✓ sui tasti sparisce e il messaggio invita a premerle insieme.
@@ -291,7 +297,7 @@ export function PracticePlayer({
   useEffect(() => {
     const offNote = hub.onNote((e) => {
       recorder.add(e);
-      if (e.type === 'noteOn') session.handleNoteOn(e.midi, e.timeMs, e.source);
+      if (e.type === 'noteOn') session.handleNoteOn(e.midi, e.timeMs, e.source, e.velocity);
       else session.handleNoteOff(e.midi, e.timeMs, e.source);
     });
     const offConnection = manager.onConnectionChange((e) => {
@@ -308,6 +314,8 @@ export function PracticePlayer({
   }, [hub, manager, micManager, session, recorder]);
 
   // ---- microfono: le note arrivano con un attimo di ritardo, e conviene dirgli che cosa aspettarsi ----
+  useEffect(() => session.setLatency(latency[latencyPath] ?? 0), [session, latency, latencyPath]);
+  useScreenAwake('player', timedActive || previewing);
   useEffect(() => session.setInputLag(mic.listening ? MIC_CONFIG.inputLagMs : 0), [session, mic.listening]);
   useEffect(() => {
     if (!mic.listening) return;
@@ -567,7 +575,8 @@ export function PracticePlayer({
 
   // ---- testi ----------------------------------------------------------------
   const measures = score.measures;
-  const lastNumber = measures[measures.length - 1]?.number ?? 1;
+  // Con un Da Capo l'ultima battuta suonata non è l'ultima scritta: conta il numero più alto.
+  const lastNumber = measures.reduce((max, m) => Math.max(max, m.number), 1);
   let statusText: string;
   if (snap.status === 'ready') statusText = tr('Pronto · battuta {0} di {1}', snap.measureNumber, lastNumber);
   else if (snap.status === 'countin') statusText = tr('Conteggio iniziale…');
@@ -650,14 +659,14 @@ export function PracticePlayer({
 
   const measureOptions = measures.map((m, i) => (
     <option key={m.index} value={i}>
-      {m.number}
+      {m.pass && m.pass > 1 ? tr('{0} ({1}ª volta)', m.number, m.pass) : m.number}
     </option>
   ));
 
   return (
     <section
       ref={rootRef}
-      className={`player${snap.view === 'score' ? ' score-only' : ''}`}
+      className={`player${snap.view === 'score' ? ' score-only' : ''}${focus ? ' focus' : ''}${snap.status === 'finished' ? ' done' : ''}`}
       aria-label={tr('Pratica: {0}', title)}
     >
       <div className="player-bar">
@@ -666,6 +675,15 @@ export function PracticePlayer({
         </span>
         {!hears && <span className="chip warn">{tr('Modalità demo')}</span>}
         {score.transposedBy !== 0 && <span className="chip">{tr('Versione trasposta: {0}', transposeLabel(score.transposedBy))}</span>}
+        {focus ? (
+          <button type="button" className="btn small ghost focus-toggle" aria-label={tr('Esci dallo schermo intero')} onClick={toggleFocus}>
+            ✕
+          </button>
+        ) : (
+          <button type="button" className="btn small ghost focus-toggle" onClick={toggleFocus}>
+            {tr('Schermo intero')}
+          </button>
+        )}
       </div>
 
       {snap.pauseReason === 'disconnected' && (
@@ -728,7 +746,7 @@ export function PracticePlayer({
         </div>
 
         {!lockMode && !simple && (
-          <div className="group">
+          <div className="group extra">
             <span className="small muted">{tr('Modalità')}</span>
             <Seg<PracticeMode>
               label={tr('Modalità di pratica')}
@@ -742,7 +760,7 @@ export function PracticePlayer({
           </div>
         )}
 
-        <div className="group" hidden={simple}>
+        <div className="group extra" hidden={simple}>
           <span className="small muted">{tr('Guida')}</span>
           {canScore ? (
             <Seg<GuideView>
@@ -779,7 +797,7 @@ export function PracticePlayer({
         )}
 
         {hasAids && (
-          <div className="group">
+          <div className="group extra">
             <span className="small muted">{tr('Aiuti')}</span>
             <Seg
               label={tr('Quanti aiuti mostrare')}
@@ -799,7 +817,9 @@ export function PracticePlayer({
           >
             −
           </button>
-          <span className="tempo">{tr('{0} BPM', snap.bpm)}</span>
+          <span className="tempo">
+            {clickUnit(score.measures[0].timeSig) === 1.5 ? tr('{0} BPM (♩. = {1})', snap.bpm, Math.round(snap.bpm / 1.5)) : tr('{0} BPM', snap.bpm)}
+          </span>
           <button
             type="button"
             className="btn small"
@@ -847,7 +867,7 @@ export function PracticePlayer({
         )}
 
         {showScore && xml !== null && (
-          <ScoreView xml={xml} beat={cursorBeat} showFingering={showFingering} zoom={zoom} legend={!simple} />
+          <ScoreView xml={xml} beat={writtenBeat(score, cursorBeat)} showFingering={showFingering} zoom={compact ? zoom * 0.62 : zoom} legend={!simple} />
         )}
 
         {chords && snap.status !== 'finished' && (
@@ -1130,6 +1150,7 @@ export function PracticePlayer({
           result={result}
           rhythmOnly={anyPitch}
           touchAsked={session.asksTouch()}
+          dynamicsAsked={session.asksDynamics()}
           suggestions={suggestions}
           onRetry={() => {
             session.restart();

@@ -331,13 +331,157 @@ const CHILD: Array<{ world: World; stages: Entry[] }> = [
     ],
   },
   {
-    world: { title: tr('La sinistra che cammina'), learns: tr('Unità 16: accordi spezzati, basso albertino e il concerto che chiude il viaggio.') },
+    world: { title: tr('La sinistra che cammina'), learns: tr('Unità 16: accordi spezzati, basso albertino e un concerto a metà del viaggio.') },
     stages: [
       lesson('c-u16-spezzato', 'u16-accordo-spezzato', tr('L’accordo spezzato'), tr('Un tasto alla volta: giù, mezzo, su, mezzo.')),
       ['c-inventa-2', tr('Inventa un finale'), tr('Inventa il finale di una canzone: venti note, e l’ultima è un Do.'), { kind: 'free', presses: 20 }],
       lesson('c-u16-albertino', 'u16-basso-albertino', tr('Il basso albertino'), tr('La sinistra disegna, la destra canta.')),
       ['c-sonatina', tr('Suona la «Sonatina del mattino»'), tr('Come nelle sonatine dei grandi musicisti.'), { kind: 'piece', pieceId: 'base/sonatina-del-mattino' }],
-      ['c-concerto-finale', tr('Il concerto finale'), tr('Hai finito tutto il viaggio: scegli i tuoi brani più belli e fai il concerto!'), { kind: 'concert' }],
+      ['c-concerto-finale', tr('Il concerto di mezzo viaggio'), tr('Sei a metà del viaggio: scegli i tuoi brani più belli e fai il concerto!'), { kind: 'concert' }],
+    ],
+  },
+  {
+    world: { title: tr('Note velocissime'), learns: tr('Unità 17: le semicrome, quattro per battito, e il ritmo del galoppo.') },
+    stages: [
+      lesson('c-u17-semicrome', 'u17-semicrome', tr('Le semicrome'), tr('Quattro note in ogni tic!')),
+      ['c-ritmo-4', tr('Il tamburo velocissimo'), tr('Adesso ci sono anche le note cortissime.'), { kind: 'rhythm', level: 5, wins: 3 }],
+      lesson('c-u17-galoppo', 'u17-galoppo', tr('Il galoppo'), tr('Una lunga e due corte: è un cavallo.')),
+      ['c-mulino', tr('Suona «Il mulino»'), tr('Le note girano come la ruota di un mulino.'), { kind: 'piece', pieceId: 'base/il-mulino' }],
+    ],
+  },
+  {
+    world: { title: tr('Il ritmo che saltella'), learns: tr('Unità 18: croma col punto e semicroma, e la sincope.') },
+    stages: [
+      lesson('c-u18-puntato', 'u18-puntato', tr('Lunga e corta'), tr('Un ritmo che saltella, come una fanfara.')),
+      ['c-marcia', tr('Suona «Marcia col punto»'), tr('Avanti, marsch! La destra saltella.'), { kind: 'piece', pieceId: 'base/marcia-col-punto' }],
+      lesson('c-u18-sincope', 'u18-sincope', tr('La sincope'), tr('La nota che arriva prima del tic.')),
+      ['c-eco-9', tr('Il pappagallo ballerino'), tr('Ripeti le frasi del pappagallo ballerino.'), { kind: 'echo', pool: [60, 62, 64, 67, 69, 72], length: [4, 5], wins: 3 }],
+    ],
+  },
+  {
+    world: { title: tr('Il mare in sei ottavi'), learns: tr('Unità 19: il tempo di sei ottavi, che dondola come una barca.') },
+    stages: [
+      lesson('c-u19-sei', 'u19-sei-ottavi', tr('Sei ottavi'), tr('Due tic, e tre note per ogni tic.')),
+      ['c-giga', tr('Suona «Giga del sabato»'), tr('Una danza che fa venire voglia di saltare.'), { kind: 'piece', pieceId: 'base/giga-del-sabato' }],
+      lesson('c-u19-barcarola', 'u19-barcarola', tr('La barcarola'), tr('La musica dondola come una barca.')),
+      ['c-inventa-3', tr('Inventa una musica di mare'), tr('Inventa una musica che dondola come le onde.'), { kind: 'free', presses: 18 }],
+    ],
+  },
+  {
+    world: { title: tr('Le terzine'), learns: tr('Unità 20: tre note uguali in un battito.') },
+    stages: [
+      lesson('c-u20-terzina', 'u20-terzina', tr('La terzina'), tr('Tre note in un tic: ter-zi-na!')),
+      ['c-terzine', tr('Suona «Terzine in barca»'), tr('Piccole onde sotto la barca.'), { kind: 'piece', pieceId: 'base/terzine-in-barca' }],
+      lesson('c-u20-sopra', 'u20-terzine-e-battito', tr('Terzine a due mani'), tr('Una mano fa le terzine, l’altra tiene.')),
+      ['c-concerto-5', tr('Il concerto del ritmo'), tr('Fai sentire a tutti i tuoi ritmi nuovi!'), { kind: 'concert' }],
+    ],
+  },
+  {
+    world: { title: tr('Il castello di Re'), learns: tr('Unità 21: Re maggiore, con il Fa diesis e il Do diesis.') },
+    stages: [
+      lesson('c-u21-re', 'u21-re-maggiore', tr('Re maggiore'), tr('Due tasti neri tutti per te.')),
+      ['c-girotondo', tr('Suona «Girotondo in Re»'), tr('Un girotondo con il dito medio sul tasto nero.'), { kind: 'piece', pieceId: 'base/girotondo-in-re' }],
+      lesson('c-u21-accordi', 'u21-accordi-re', tr('Tre accordi in Re'), tr('La mano resta ferma, si muovono due dita.')),
+      ['c-eco-10', tr('Il pappagallo del castello'), tr('Ripeti: oggi c’è anche un tasto nero.'), { kind: 'echo', pool: [62, 64, 66, 67, 69], length: [3, 5], wins: 3 }],
+    ],
+  },
+  {
+    world: { title: tr('I due bemolli'), learns: tr('Unità 22: Si bemolle maggiore e la sua sorella Sol minore.') },
+    stages: [
+      lesson('c-u22-sib', 'u22-si-bemolle', tr('Si bemolle'), tr('Una scala che comincia da un tasto nero.')),
+      ['c-canzone-sib', tr('Suona «Canzone in Si bemolle»'), tr('Una canzone tranquilla: falla cantare.'), { kind: 'piece', pieceId: 'base/canzone-in-si-bemolle' }],
+      lesson('c-u22-solm', 'u22-sol-minore', tr('Sol minore'), tr('La sorella un po’ triste.')),
+      ['c-francese', tr('Suona la «Vecchia canzone francese»'), tr('Una canzone antica, scritta da Čajkovskij per i ragazzi.'), { kind: 'piece', pieceId: 'base/canzone-francese' }],
+    ],
+  },
+  {
+    world: { title: tr('Musiche misteriose'), learns: tr('Unità 23: Re minore e Mi minore, con la nota che tira verso casa.') },
+    stages: [
+      lesson('c-u23-rem', 'u23-re-minore', tr('Re minore'), tr('Una scala dal suono di deserto.')),
+      ['c-danza', tr('Suona «Danza antica»'), tr('Un ballo lento in un castello.'), { kind: 'piece', pieceId: 'base/danza-antica' }],
+      lesson('c-u23-mim', 'u23-mi-minore', tr('Mi minore'), tr('Passi nella nebbia.')),
+      ['c-eco-11', tr('Il pappagallo nella nebbia'), tr('Ripeti le frasi misteriose.'), { kind: 'echo', pool: [64, 66, 67, 69, 71], length: [3, 5], wins: 3 }],
+    ],
+  },
+  {
+    world: { title: tr('Accordi che cambiano posto'), learns: tr('Unità 24: i rivolti e la cadenza, la frase che conclude.') },
+    stages: [
+      lesson('c-u24-rivolti', 'u24-rivolti', tr('I rivolti'), tr('Le stesse tre note in ordine diverso.')),
+      lesson('c-u24-cadenze', 'u24-cadenze', tr('La cadenza'), tr('Parto, vado lontano, aspetto e torno a casa.')),
+      ['c-corale', tr('Suona «Corale delle cadenze»'), tr('Un brano fatto tutto di accordi.'), { kind: 'piece', pieceId: 'base/corale-delle-cadenze' }],
+      ['c-concerto-6', tr('Il concerto delle tonalità'), tr('Quanti colori nuovi! Falli ascoltare a tutti.'), { kind: 'concert' }],
+    ],
+  },
+  {
+    world: { title: tr('Mani indipendenti'), learns: tr('Unità 25: una mano lega e l’altra stacca, e la melodia passa alla sinistra.') },
+    stages: [
+      lesson('c-u25-lega', 'u25-lega-e-stacca', tr('Carezza e saltello'), tr('Le due mani fanno due cose diverse.')),
+      lesson('c-u25-sinistra', 'u25-canta-la-sinistra', tr('Canta la sinistra'), tr('Oggi la mano sinistra è la cantante.')),
+      ['c-dialogo', tr('Suona «Dialogo»'), tr('Due amici che si parlano.'), { kind: 'piece', pieceId: 'base/dialogo' }],
+      ['c-inventa-4', tr('Inventa una domanda e una risposta'), tr('Una mano fa la domanda, l’altra risponde.'), { kind: 'free', presses: 20 }],
+    ],
+  },
+  {
+    world: { title: tr('L’inseguimento'), learns: tr('Unità 26: il canone, la nota tenuta e l’inizio di un preludio di Bach.') },
+    stages: [
+      lesson('c-u26-canone', 'u26-canone', tr('Il canone'), tr('Una mano insegue l’altra.')),
+      ['c-canone', tr('Suona «Piccolo canone»'), tr('La sinistra copia tutto quello che fa la destra.'), { kind: 'piece', pieceId: 'base/piccolo-canone' }],
+      lesson('c-u26-tenuta', 'u26-nota-tenuta', tr('La nota tenuta'), tr('Un dito fa la statua, gli altri suonano.')),
+      ['c-eco-12', tr('Il pappagallo dalla grande memoria'), tr('Frasi lunghe: ascolta bene e ripeti.'), { kind: 'echo', pool: [60, 62, 64, 65, 67, 69, 71, 72], length: [5, 6], wins: 3 }],
+    ],
+  },
+  {
+    world: { title: tr('La mappa del brano'), learns: tr('Unità 27: ritornelli, prima e seconda volta, Da Capo al Fine.') },
+    stages: [
+      lesson('c-u27-ritornello', 'u27-ritornello', tr('Il ritornello'), tr('Due puntini che dicono: ancora una volta!')),
+      lesson('c-u27-dacapo', 'u27-da-capo', tr('Da Capo'), tr('Torna all’inizio e fermati a «Fine».')),
+      ['c-leggi-4', tr('Che nota è? Di corsa'), tr('Leggi dieci note, una dopo l’altra.'), { kind: 'read', pool: [60, 62, 64, 65, 67, 69, 71, 72], rounds: 10, named: 0 }],
+      ['c-minuetto', tr('Suona «Minuetto e trio»'), tr('Un ballo con il ritornello e il Da Capo.'), { kind: 'piece', pieceId: 'base/minuetto-e-trio' }],
+    ],
+  },
+  {
+    world: { title: tr('Piano e forte'), learns: tr('Unità 28: i segni di dinamica e le forcelle.') },
+    stages: [
+      lesson('c-u28-pf', 'u28-piano-e-forte', tr('Piano e forte'), tr('Come un gatto, come un elefante.')),
+      ['c-valle', tr('Suona «L’eco nella valle»'), tr('Chiama forte, e l’eco risponde piano.'), { kind: 'piece', pieceId: 'base/eco-nella-valle' }],
+      lesson('c-u28-crescendo', 'u28-crescendo', tr('Crescendo'), tr('Come un’onda che arriva e se ne va.')),
+      ['c-concerto-7', tr('Il concerto dei colori'), tr('Fai sentire il piano e il forte: il pubblico resterà a bocca aperta.'), { kind: 'concert' }],
+    ],
+  },
+  {
+    world: { title: tr('Scale e scalate'), learns: tr('Unità 29: la scala a mani unite e l’arpeggio su due ottave.') },
+    stages: [
+      lesson('c-u29-unite', 'u29-mani-unite', tr('La scala a due mani'), tr('Le mani si allontanano come allo specchio.')),
+      ['c-studio-scale', tr('Suona «Studio delle scale»'), tr('Una scala diventa musica.'), { kind: 'piece', pieceId: 'base/studio-delle-scale' }],
+      lesson('c-u29-arpeggio', 'u29-arpeggio', tr('L’arpeggio'), tr('L’accordo che si arrampica per due ottave.')),
+      ['c-ritmo-5', tr('Il gran tamburo'), tr('I ritmi più difficili di tutto il viaggio.'), { kind: 'rhythm', level: 5, wins: 3 }],
+    ],
+  },
+  {
+    world: { title: tr('Le note con le ali'), learns: tr('Unità 30: mordente, trillo e appoggiatura.') },
+    stages: [
+      lesson('c-u30-trillo', 'u30-mordente-e-trillo', tr('Il trillo'), tr('Un uccellino fatto di due note.')),
+      ['c-aria', tr('Suona «Aria ornata»'), tr('Una melodia vestita a festa.'), { kind: 'piece', pieceId: 'base/aria-ornata' }],
+      lesson('c-u30-sospiri', 'u30-appoggiatura', tr('I sospiri'), tr('Due note legate: la prima pesa, la seconda vola.')),
+      ['c-inventa-5', tr('Inventa con i trilli'), tr('Inventa una melodia e aggiungi un trillo dove vuoi tu.'), { kind: 'free', presses: 24 }],
+    ],
+  },
+  {
+    world: { title: tr('Il canguro'), learns: tr('Unità 31: i salti della sinistra e gli accordi di quattro note.') },
+    stages: [
+      lesson('c-u31-salti', 'u31-salti', tr('I salti'), tr('La sinistra fa il canguro.')),
+      ['c-salti', tr('Suona «Salti di gioia»'), tr('Salta dal basso all’accordo, senza fretta.'), { kind: 'piece', pieceId: 'base/salti-di-gioia' }],
+      lesson('c-u31-settime', 'u31-settime', tr('Accordi di quattro note'), tr('Accordi grandi, da vera orchestra.')),
+      ['c-eco-13', tr('Il pappagallo canguro'), tr('Il pappagallo salta lontano: ripeti i suoi salti.'), { kind: 'echo', pool: [60, 64, 67, 69, 72], length: [5, 6], wins: 3 }],
+    ],
+  },
+  {
+    world: { title: tr('Da soli, come i maestri'), learns: tr('Unità 32: come si studia un brano lungo, e il concerto che chiude il viaggio.') },
+    stages: [
+      lesson('c-u32-pezzi', 'u32-a-pezzi', tr('A piccoli bocconi'), tr('Un brano lungo si impara un pezzetto alla volta.')),
+      lesson('c-u32-tempo', 'u32-al-tempo', tr('Dalla tartaruga alla lepre'), tr('Prima lento, poi un gradino alla volta.')),
+      ['c-elisa-2', tr('Suona «Per Elisa», la prima parte'), tr('Adesso la suoni tutta fino al ritornello.'), { kind: 'piece', pieceId: 'base/per-elisa-prima-parte' }],
+      ['c-concerto-ultimo', tr('Il concerto finale'), tr('Hai finito tutto il viaggio: adesso sei tu il maestro. È l’ora del concerto!'), { kind: 'concert' }],
     ],
   },
 ];
@@ -354,6 +498,11 @@ const CHILD_MELODY = [
   64, 65, 67, 69, 67, 72, 71, 69, 67, 65, 64, 67, 65, 62, 64, 60, 62, 64, 67, 62, 60,
   // Terza parte: una frase in La minore, una che sale per gradi e il finale sul Do.
   69, 71, 72, 71, 69, 64, 69, 67, 65, 64, 62, 65, 69, 72, 69, 67, 64, 62, 60,
+  // Quarta parte: una battuta per mondo, fino all'ultimo concerto sul Do.
+  64, 65, 67, 64, 62, 64, 65, 62, 64, 67, 72, 71, 69, 67, 65, 67,
+  62, 64, 67, 69, 67, 65, 64, 62, 69, 72, 71, 69, 67, 64, 62, 60,
+  60, 62, 64, 67, 65, 64, 62, 65, 64, 62, 60, 62, 67, 69, 71, 72,
+  72, 71, 69, 67, 69, 67, 65, 64, 64, 65, 67, 69, 65, 64, 62, 60,
 ];
 
 function build(band: Journey['band'], data: typeof LITTLE, melody: number[]): Journey {

@@ -1,0 +1,56 @@
+# Pubblica l'app su GitHub Pages a ogni push su main.
+# Si accende una volta sola: Settings → Pages → Build and deployment → Source: «GitHub Actions».
+# Finché non è accesa, il lavoro si ferma con un avviso e non pubblica nulla.
+name: Pubblicazione
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pubblicazione
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    name: GitHub Pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Pages è accesa?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" >/dev/null 2>&1; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages non è accesa: Settings → Pages → Source: GitHub Actions, poi rilancia questo lavoro."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.pages.outputs.on == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.pages.outputs.on == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run check
+        if: steps.pages.outputs.on == 'true'
+      - uses: actions/configure-pages@v5
+        if: steps.pages.outputs.on == 'true'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.on == 'true'
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        if: steps.pages.outputs.on == 'true'

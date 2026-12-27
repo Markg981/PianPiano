@@ -59,6 +59,11 @@ def origin_allowed(origin, extra=()):
     return host in LOCAL_HOSTS or (host or "").endswith(".localhost")
 
 
+def origins_from(text):
+    """Pagine autorizzate dall'installazione: indirizzi separati da spazi, senza barra finale."""
+    return [o.rstrip("/") for o in text.split() if o.startswith(("https://", "http://"))]
+
+
 def origin_of(socket):
     """L'intestazione Origin della richiesta, con le versioni vecchie e nuove di websockets."""
     request = getattr(socket, "request", None)
@@ -255,7 +260,7 @@ def main():
     p.add_argument("--simulate", action="store_true")
     p.add_argument("--test", action="store_true")
     p.add_argument("--code", default=os.environ.get("PIANPIANO_LEDS_CODE"), help="codice che l'app deve presentare (anche dalla variabile PIANPIANO_LEDS_CODE)")
-    p.add_argument("--allow-origin", action="append", default=[], metavar="URL", help="pagina web autorizzata oltre a quelle aperte da localhost (ripetibile)")
+    p.add_argument("--allow-origin", action="append", default=origins_from(os.environ.get("PIANPIANO_LEDS_ORIGINS", "")), metavar="URL", help="pagina web autorizzata oltre a quelle aperte da localhost (ripetibile)")
     args = p.parse_args()
     if not 1 <= args.count <= MAX_LEDS:
         p.error(f"--count va da 1 a {MAX_LEDS}")

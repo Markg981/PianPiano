@@ -16,7 +16,7 @@ export function isAudioFile(file: { name: string; type?: string }): boolean {
 export async function audioServiceReady(fetcher: typeof fetch = fetch): Promise<boolean> {
   try {
     const r = await fetcher(`${AUDIO_SERVICE}/health`, { signal: AbortSignal.timeout(2500) });
-    return r.ok && ((await r.json()) as { service?: string }).service === 'pianova-audio';
+    return r.ok && ((await r.json()) as { service?: string }).service?.endsWith('-audio') === true;
   } catch {
     return false;
   }

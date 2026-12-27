@@ -18,7 +18,7 @@ note [dal microfono](#microfono). Si può usare anche senza strumento, in modali
 
 ## Avvio locale
 
-Serve Node.js 20.19 o successivo (sviluppato e provato con Node 24.22 e npm 11.19 su Windows 11).
+Serve Node.js 22.22 (oppure 24.15) o successivo (sviluppato e provato con Node 24.22 e npm 11.19 su Windows 11).
 
 ```
 npm install
@@ -38,7 +38,20 @@ sicuro: `localhost` lo è già; se pubblichi l'app altrove serve HTTPS.
 | `npm run check` | tipi, test e build in fila: lo stesso controllo che gira su GitHub a ogni push |
 | `npm run preview` | serve la build di produzione in locale |
 | `npm run audio` | servizio che trasforma l'audio in note (serve Python 3.10–3.13) |
+| `npm run test:e2e` | prove nel browser con Playwright (la prima volta: `npx playwright install chromium`) |
 | `npm run content:build` | rigenera i file MusicXML e il manifesto del pacchetto base |
+
+## Versione online
+
+`.github/workflows/pages.yml` pubblica l'app su GitHub Pages a ogni push su `main`, dopo aver ripetuto
+tipi, test e build. Va accesa una volta sola: **Settings → Pages → Build and deployment → Source:
+«GitHub Actions»**, poi Actions → «Pubblicazione» → «Run workflow». Finché non è accesa il lavoro
+finisce con un avviso e non pubblica nulla. L'indirizzo è `https://<utente>.github.io/PianPiano/`.
+
+Dalla versione online l'app si installa anche sul telefono. Funziona tutto tranne il servizio audio in
+Python, che resta sul computer: al suo posto l'audio si trasforma [nel dispositivo](#nel-dispositivo-anche-sul-telefono).
+Un telefono collegato con il cavo a una tastiera MIDI vuole Android con Chrome; su iPhone il browser non
+offre Web MIDI e resta il microfono.
 
 ## Che cosa c'è
 
@@ -50,23 +63,23 @@ sicuro: `localhost` lo è già; se pubblichi l'app altrove serve HTTPS.
   [Età e viaggio dei bambini](#età-e-viaggio-dei-bambini).
 - **Valutazione iniziale facoltativa** (2–5 minuti): trovare alcuni tasti, imitare una
   sequenza, seguire il battito. Si può saltare o scegliere «Parto da zero».
-- **Percorso**: 32 lezioni in 16 unità (orientarsi sulla tastiera, posizione della mano,
-  prime sequenze, lettura in chiave di violino e di basso, ritmo e pause, due mani, accordi
-  e accompagnamento; poi crome e note col punto, mano allargata e scala di Do, diesis e
-  bemolle con la tonalità di Sol, i tre accordi Do–Fa–Sol settima, tempo in tre e levare;
-  infine legato e staccato, La minore con il Sol diesis, Fa maggiore con il Si bemolle,
-  accordi spezzati e basso albertino). Ogni lezione ha obiettivo, spiegazione breve, esempio
-  da ascoltare, esercizio guidato, mini-verifica e consiglio successivo.
-- **Programma per livelli**: quattro livelli, ognuno con le sue lezioni, brani di repertorio a
+- **Percorso**: 64 lezioni in 32 unità, dai gruppi di tasti neri ai brani d'autore. Ogni lezione ha
+  obiettivo, spiegazione breve, esempio da ascoltare, esercizio guidato, mini-verifica e consiglio
+  successivo.
+- **Programma per livelli**: otto livelli, ognuno con le sue lezioni, brani di repertorio a
   scelta, tecnica, lettura e orecchio, e «Il consiglio del maestro». Dice che cosa manca per
-  passare al livello dopo, senza bloccare nulla. Vedi [Il corso](#il-corso-livelli-e-metodo).
+  passare al livello dopo, senza bloccare nulla. Un livello superato dà un attestato da
+  scaricare. Vedi [Il corso](#il-corso-livelli-e-metodo).
+- **Ritornelli, prima e seconda volta, Da Capo al Fine**: si suonano nell'ordine giusto, e sullo
+  spartito il cursore torna indietro.
+- **Dinamica scritta** (p, mf, f, forcelle): si sente in «Guarda e ascolta» e, con il cavo, viene misurata.
 - **Legato e staccato**: archi e puntini sono scritti sullo spartito, si sentono in «Guarda e
   ascolta» e, con la tastiera collegata con il cavo, vengono misurati («Il tocco»).
-- **Libreria**: 36 brani e studi, ricerca, preferiti, filtri per difficoltà, mani, durata
+- **Libreria**: 70 brani e studi, 19 dei quali da edizioni d'autore verificate; ricerca, preferiti, filtri per difficoltà, mani, durata
   e abilità, anteprima audio.
 - **Import** di file MusicXML e MIDI dal dispositivo. I MIDI vengono trascritti in spartito.
-- **Da audio a spartito** (MP3, WAV, M4A, FLAC, OGG…): tre versioni per difficoltà, con un servizio
-  Python locale facoltativo.
+- **Da audio a spartito** (MP3, WAV, M4A, FLAC, OGG…): tre versioni per difficoltà, direttamente nel
+  dispositivo (anche sul telefono) oppure, più preciso, con un servizio Python sul computer.
 - **Catalogo per difficoltà**: ogni brano ha un livello da 1 a 10, con il motivo.
 - **Mani sulla tastiera** e **«Guarda e ascolta»**: si vede quale dito preme quale tasto.
 - **Due modi di farsi sentire**: con il cavo (Web MIDI) oppure con il [microfono](#microfono),
@@ -85,9 +98,15 @@ sicuro: `localhost` lo è già; se pubblichi l'app altrove serve HTTPS.
 - **Base musicale** in «A tempo»: batteria, basso e accordi.
 - **Viaggio dei bambini**: una mappa di tappe brevi con la mascotte Nomo, la voce, stelle,
   figurine, un concerto con diploma da stampare e l'area «Per i grandi».
-- **Traguardi** per ragazzi e adulti: quattordici, legati a ciò che si è imparato e ai giorni
+- **Traguardi** per ragazzi e adulti: quindici, legati a ciò che si è imparato e ai giorni
   in cui si è suonato. Non scadono.
 - **Strumenti**: preset, calibrazione, più strumenti per profilo, diagnostica MIDI.
+- **Ritmo settimanale**: quanti giorni hai suonato, con un obiettivo scelto da te. Ogni settimana
+  ricomincia; non ci sono serie da non interrompere.
+- **Taratura del ritardo** di cuffie, altoparlanti e ingresso, in «Tastiera».
+- **Registrazioni** da scaricare come MIDI o WAV.
+- **Schermo intero** per suonare, barra in basso sul telefono, e schermo che resta acceso mentre si suona.
+- **Informazioni**: versione, privacy, ringraziamenti e licenze, che cosa l'app non sa fare.
 - **Progressi**, copia e ripristino dei dati, eliminazione del profilo.
 - **Un indirizzo per ogni schermata**: il tasto Indietro del browser funziona e ricaricando
   la pagina si resta dove si era.
@@ -134,6 +153,15 @@ servono anche brani portati fino in fondo, tecnica, lettura e orecchio.
 | 2 · Ritmo e due mani | 5–8 | tieni il battito, conti le pause, suoni a mani unite, primi accordi | 3 brani a scelta su 11, in «A tempo»; lettura 3; orecchio 2 |
 | 3 · Scale, tonalità e accordi | 9–12 | scala di Do, Sol maggiore, tre accordi, tempo in tre | 3 brani a scelta su 10, in «A tempo»; scala di Do a 72 BPM; lettura 5; orecchio 3 |
 | 4 · Espressione e stile | 13–16 | legato e staccato, La minore, Fa maggiore, accordi spezzati e basso albertino | 3 brani a scelta su 9, in «A tempo»; scala di Fa a 80 BPM; lettura 6; orecchio 4 |
+| 5 · Ritmo vivo | 17–20 | semicrome, ritmo puntato, sincope, sei ottavi, terzine | 3 brani su 9; scala di Sol a 88 BPM; lettura 7; orecchio 4 |
+| 6 · Tonalità nuove | 21–24 | Re e Si bemolle maggiore, Sol, Re e Mi minore, rivolti e cadenze | 3 brani su 7; scala di Re a 88 BPM; lettura 7; orecchio 5 |
+| 7 · Due voci e forma | 25–28 | mani indipendenti, canone, nota tenuta, ritornelli e Da Capo, dinamica scritta | 3 brani su 9; scala di Mi minore a 88 BPM; lettura 8; orecchio 5 |
+| 8 · Velocità e stile | 29–32 | scale a mani unite, arpeggi, abbellimenti, salti, settime, metodo di studio | 3 brani su 9; scala di Si bemolle a 96 BPM; lettura 8; orecchio 5 |
+
+**Dove arriva, e dove no.** Alla fine si affrontano brani come la prima parte di «Per Elisa», una sonatina di
+Clementi, il Preludio in Do di Bach e gli studi op. 100 di Burgmüller: un livello intermedio. Il corso
+**non insegna il pedale** (compare solo dove serve dire che non si misura) e non sostituisce un
+insegnante per postura, suono e interpretazione.
 
 Il tempo della scala segue la fascia d'età (per i bambini è più basso, come gli altri tempi) e
 basta una mano sola. Un livello superato resta superato, con la sua data, anche se poi
@@ -183,6 +211,17 @@ Fonti consultate:
   *Musicae Scientiae*, 2015, e A. Bonneville-Roussy e P. Evans, 2024, sul sostegno
   all'autonomia nello studio dello strumento.
 
+### Ritornelli e dinamica
+
+Il modello interno contiene il brano **svolto**, nell'ordine in cui si suona; ogni battuta ricorda quale
+battuta scritta è e a quale passaggio (`Measure.written`, `Measure.pass`), e lo spartito mostra la
+forma compatta (`src/music/form.ts`). Così loop, valutazione e ripasso non devono sapere nulla dei
+ritornelli. Segno e Coda non sono gestiti: il brano si suona nell'ordine scritto, con un avviso.
+
+«La dinamica» (`src/engine/dynamics.ts`) confronta la forza media dei tratti scritti piano e forte e
+l'andamento delle forcelle. Serve il cavo, la risposta al tocco attiva e almeno tre note per tratto. È una
+misura a parte: non cambia gli altri risultati. Le soglie sono scelte a tavolino.
+
 ### Legato e staccato: «Il tocco»
 
 Gli spartiti possono portare **archi di legato** e **puntini di staccato**. Nei contenuti
@@ -215,7 +254,7 @@ scritto in un posto solo, `src/course/ages.ts`:
 | Fascia | Che cosa trova | Sessione | Tempo degli esercizi |
 | --- | --- | --- | --- |
 | 4–6 anni | viaggio dei bambini senza testo da leggere: voce, colori, imitazione | 5 minuti | 85% |
-| 7–11 anni | viaggio dei bambini con le 32 lezioni, lo spartito e i brani | 10 minuti | 90% |
+| 7–11 anni | viaggio dei bambini con le 64 lezioni, lo spartito e i brani | 10 minuti | 90% |
 | 12–17 anni | app completa, tono diretto, traguardi | 15 minuti | 100% |
 | Adulto | app completa, spiegazioni estese, traguardi | 20 minuti | 100% |
 
@@ -224,7 +263,7 @@ si fa in ogni tappa. La mappa è un pentagramma e ogni tappa è una nota di una 
 tappe, «Ascolta la tua canzone» la suona. Per i piccoli sono 45 tappe in 9 mondi (tasti neri e
 bianchi, suoni alti e bassi, eco, ritmo, numeri delle dita, prime canzoni su otto tasti
 colorati; poi passi e salti, le prime note sul rigo e un gran concerto, con due melodie da
-inventare); per i 7–11 anni 69 tappe in 16 mondi, con tutte le lezioni del percorso in forma
+inventare); per i 7–11 anni 133 tappe in 32 mondi, con tutte le lezioni del percorso in forma
 breve (scopri, prova, sfida), le note sul rigo, i brani della libreria e melodie da inventare.
 Nelle lezioni su legato e staccato, dopo la prova Nomo dice quante note si sono tenute per
 mano e quante hanno rimbalzato (solo con la tastiera collegata con il cavo).
@@ -298,13 +337,21 @@ attacchi in anticipo e in ritardo, più da uno a tre passaggi da riprovare con u
 per esercitarsi subito su quel passaggio (loop e velocità già impostati). La durata delle
 pause si allena qui.
 
-**Che cosa non viene misurato.** Dinamica, uso del pedale, diteggiatura e postura; legato e
+**Che cosa non viene misurato.** Uso del pedale, diteggiatura e postura; dinamica, legato e
 staccato solo dove lo spartito li chiede e solo con la tastiera collegata con il cavo (vedi
 [«Il tocco»](#legato-e-staccato-il-tocco)). Il MIDI non dice quale dito hai usato: l'app
 spiega dita e postura ma non dichiara mai di averle valutate.
 
 **Mani.** Nei file a due pentagrammi la mano è dedotta dal pentagramma, nei file a un
 pentagramma dalla chiave. L'app lo dichiara e puoi correggerlo nelle opzioni di pratica.
+
+**Schermo intero.** Toglie tutto tranne spartito, tasti e comandi. Su un telefono di traverso lo spartito si
+rimpicciolisce e le mani spariscono, per lasciare posto alle note. Mentre si suona lo schermo resta acceso,
+se il browser lo permette.
+
+**Il ritardo.** Cuffie Bluetooth e altoparlanti possono ritardare il clic di qualche decimo di secondo. In
+«Tastiera» → «Taratura del ritardo» si suona su dodici clic e l'app calcola la correzione, separata per
+cavo, microfono e schermo (`src/engine/latency.ts`). Se le note sono troppo irregolari non propone nulla.
 
 ### Modalità demo
 
@@ -350,7 +397,9 @@ due pentagrammi nella parte di pianoforte.
 
 | Elemento | Che cosa succede |
 | --- | --- |
-| Ritornelli, finali alternativi, salti (D.C., D.S., Segno, Coda, Fine) | **Avviso da confermare prima della pratica**: l'ordine di esecuzione reale sarebbe diverso da quello scritto |
+| Ritornelli, prima e seconda volta, D.C. e Fine | svolti nell'ordine di esecuzione, con una nota informativa |
+| Segno e Coda | **avviso da confermare prima della pratica**: le battute restano nell'ordine scritto |
+| Segni di dinamica e forcelle | letti, mostrati e, con il cavo, misurati |
 | Più parti | si usa una sola parte, con avviso |
 | Più di due pentagrammi | si usano i primi due, con avviso |
 | Abbellimenti e acciaccature | non mostrati né valutati, con avviso |
@@ -375,6 +424,29 @@ media e completa (`src/music/simplify.ts`, la stessa riduzione usata per l'audio
 solo sull'altezza media ed è dichiarata come proposta da confermare.
 
 ### Audio
+
+Ci sono due strade. Se l'app è aperta da `localhost` e il servizio Python è acceso, usa quello, più
+preciso; altrimenti fa tutto da sola.
+
+#### Nel dispositivo, anche sul telefono
+
+Niente da installare e nessuna rete dopo il primo caricamento: il modello
+[Basic Pitch](https://github.com/spotify/basic-pitch) gira in TypeScript con TensorFlow.js (WebAssembly),
+in un processo a parte (`src/transcribe/browser/`). Il file non lascia il dispositivo. Al massimo 10 minuti.
+
+| Prova (audio **sintetizzato** con i campioni di pianoforte dell'app) | Nel dispositivo | Servizio Python |
+| --- | --- | --- |
+| Pianoforte, note giuste (F1) | 0,94–0,99 | 1,00 |
+| Pianoforte con riverbero, fruscio e MP3 a 64 kbit/s (F1) | 0,95–0,99 | non misurato |
+| Canzoni sintetiche: accordi giusti | 0,93–1,00 | — |
+| Canzoni sintetiche: melodia (F1) | 0,92–0,99 | — |
+
+Nelle canzoni **la voce non viene separata dagli strumenti**, quindi la melodia può confondersi con altre
+parti acute. Con molto riverbero una canzone ha dato la velocità sbagliata (70 invece di 104) e accordi
+giusti all'88%. Nessuna registrazione vera è stata provata: aspettati più errori. Un file di 32 secondi ha
+richiesto circa 4 secondi in Chrome su un computer; su un telefono serve più tempo, e non è stato misurato.
+
+#### Con il servizio Python sul computer
 
 Avvia `npm run audio` in un secondo terminale e lascialo aperto, poi in Libreria scegli il file. La prima
 volta crea un ambiente Python in `audio/.venv` e scarica i pacchetti (è un download grande); alla prima
@@ -413,10 +485,11 @@ massimo di 1. I livelli più alti non sono stati confrontati con un insegnante.
 
 ## Contenuti e fonti
 
-Il pacchetto base sta in `src/content/packs/base/`: un `manifest.json` validato e 36 file
+Il pacchetto base sta in `src/content/packs/base/`: un `manifest.json` validato e 70 file
 MusicXML. Ogni voce registra autore, fonte, licenza o motivo del pubblico dominio e
-provenienza dell'arrangiamento. Tutti gli arrangiamenti sono stati scritti per questo
-progetto a partire dalla sola melodia; nessuna edizione moderna è stata copiata.
+provenienza dell'arrangiamento. I primi 36 brani sono studi originali e arrangiamenti scritti per
+questo progetto a partire dalla sola melodia; seguono 15 studi originali per i livelli 5–8 e 19 brani
+d'autore ricavati da edizioni di pubblico dominio.
 
 | Brano | Livello | Fonte | Stato |
 | --- | --- | --- | --- |
@@ -454,8 +527,38 @@ progetto a partire dalla sola melodia; nessuna edizione moderna è stata copiata
 | Sonatina del mattino | 5 | originale | originale del progetto |
 | Per Elisa (inizio) | 5 | L. van Beethoven, bagatella WoO 59 (1810), prime 8 battute | pubblico dominio |
 
+**Studi originali per i livelli 5–8** (CC0): Il mulino (5), Marcia col punto (4), Giga del sabato (4), Terzine in barca (5), Girotondo in Re (4), Canzone in Si bemolle (4), Danza antica (4), Corale delle cadenze (5), Dialogo (4), Piccolo canone (4), Minuetto e trio (4), L’eco nella valle (4), Studio delle scale (5), Aria ornata (5), Salti di gioia (5). Tra parentesi il livello di difficoltà.
+
+**Brani d'autore.** Vengono dalle edizioni del [Mutopia Project](https://www.mutopiaproject.org/) dichiarate di pubblico
+dominio (CC0). `tools/editions/build.py` legge i file LilyPond e ne ricava note, durate, diteggiature, legature,
+dinamica e ritornelli; `tests/editions.test.ts` confronta ogni nota dei brani dell'app con quelle
+dell'edizione. Mancano le notine di abbellimento, che l'app non scrive. «The Entertainer» è una versione
+alleggerita: solo note dell'edizione, ma meno.
+
+| Brano | Livello | Autore |
+| --- | --- | --- |
+| Innocenza | 6 | Friedrich Burgmüller |
+| Arabesca | 7 | Friedrich Burgmüller |
+| The Entertainer (inizio) | 6 | Scott Joplin |
+| Pastorale | 6 | Friedrich Burgmüller |
+| La limpida corrente | 6 | Friedrich Burgmüller |
+| Musette in Re | 7 | Anonimo |
+| Tenero fiore | 6 | Friedrich Burgmüller |
+| Marcia dei soldatini di legno | 6 | Pëtr Il’ič Čajkovskij |
+| Vecchia canzone francese | 5 | Pëtr Il’ič Čajkovskij |
+| Minuetto in Sol minore | 5 | Christian Petzold |
+| Minuetto in Sol (completo) | 5 | Christian Petzold |
+| Minuetto in Fa (K. 2) | 5 | Wolfgang Amadeus Mozart |
+| Preludio in Do maggiore | 6 | Johann Sebastian Bach |
+| Bourrée in Mi minore | 6 | Johann Sebastian Bach |
+| Candore | 6 | Friedrich Burgmüller |
+| Per Elisa (prima parte) | 6 | Ludwig van Beethoven |
+| Sonatina in Do (primo tempo) | 6 | Muzio Clementi |
+| Marcia alla turca (inizio) | 7 | Wolfgang Amadeus Mozart |
+| Ballata | 8 | Friedrich Burgmüller |
+
 Il primo studio contiene pausa, nota ribattuta, accordo e legatura di valore, ed è quello
-usato dai test del motore. Le melodie famose sono state scritte a memoria e ricontrollate
+usato dai test del motore. Le melodie famose dei primi 36 brani sono state scritte a memoria e ricontrollate
 grado per grado, ma **non confrontate con un'edizione a stampa**: se una nota non ti torna,
 si corregge in `src/content/pieces.ts`. Vale anche per gli archi di frase della «Ninna nanna»,
 messi per lo studio e non copiati da un'edizione; «Per Elisa» è senza archi. In «Per Elisa»,
@@ -686,7 +789,9 @@ Materiale, collegamenti e installazione sono in [pi/led-strip](pi/led-strip/READ
   qualunque non possono accendere i LED.
 - «Mostra la striscia anche sullo schermo» permette di provarla senza hardware.
 - Le impostazioni valgono per tutti i profili di questo browser e non sono nella copia dei dati.
-- L'app va aperta da `http://localhost`: da una pagina HTTPS il browser blocca il collegamento.
+- Dal computer di casa l'app si apre da `http://localhost`. Dalla **versione online** (HTTPS) il collegamento
+  passa da un permesso del browser per la rete locale, presente in Chrome ed Edge recenti, e il Raspberry deve
+  avere autorizzato il sito: `sudo bash install.sh https://nome.github.io`. Con gli altri browser usa localhost.
 - **Provata solo in simulazione**, non con un Raspberry o una striscia veri.
 
 ## Uso senza rete
@@ -695,7 +800,7 @@ Materiale, collegamenti e installazione sono in [pi/led-strip](pi/led-strip/READ
 (`npm run build`, poi `npm run preview` o un qualunque server statico) registra invece un service
 worker, scritto da `vite.config.ts` con l'elenco esatto dei file della build:
 
-- alla prima apertura mette in memoria tutta l'app (circa 7 MB, suoni e lingue compresi): da lì funziona
+- alla prima apertura mette in memoria tutta l'app (circa 11 MB, suoni, lingue e modello audio compresi): da lì funziona
   anche senza rete, tranne il servizio audio e la striscia LED, che sono servizi a parte;
 - la pagina si chiede sempre prima alla rete, quindi una versione nuova si vede subito;
 - quando la versione nuova è stata scaricata, l'app completa mostra «È pronta una versione
@@ -800,11 +905,10 @@ abbassa il risultato.
   il file prima di scrivere.
 - Eliminando un profilo si eliminano i suoi dati e solo i suoi.
 - Cancellare i dati del sito dal browser cancella tutto: esporta una copia prima.
-- **Il nome di prima.** L'app si chiamava Pianova. Per non perdere i dati già salvati alcuni
-  nomi interni sono rimasti quelli: l'archivio del browser (`pianova`), la chiave della lingua
-  (`pianova.lang`), il formato delle copie e dei pacchetti di brani (`pianova-export`,
-  `pianova-pack`) e la sigla del servizio audio. Le copie esportate prima del cambio di nome si
-  ripristinano come sempre.
+- **Il nome di prima.** L'app si chiamava Pianova. Copie dei dati, pacchetti di brani e lingua scelta usano
+  ora il nome nuovo (`pianpiano-export`, `pianpiano-pack`, `pianpiano.lang`), ma quelli vecchi si leggono
+  ancora. È rimasto `pianova` solo il nome dell'archivio nel browser: cambiarlo farebbe sparire i
+  dati di chi usa già l'app.
 
 ## Architettura
 
@@ -815,7 +919,7 @@ src/
   midi/         messaggi MIDI, ingresso note, accesso Web MIDI, dispositivi simulati, demo
   mic/          ascolto dal microfono: spettro, riconoscimento delle note, cattura, gestione
   instruments/  preset (dati) e calibrazione
-  transcribe/   dialogo con il servizio audio e arrangiamento in tre versioni
+  transcribe/   dialogo con il servizio audio, arrangiamento in tre versioni; browser/ analisi nel dispositivo
   leds/         dai tasti ai LED, collegamento al Raspberry
   score/        corrispondenza tra posizione musicale e cursore dello spartito
   audio/        pianoforte campionato e sintesi Web Audio per anteprima, metronomo e tastiera
@@ -826,10 +930,10 @@ src/
   storage/      IndexedDB, copia e ripristino
   ui/           schermate e componenti React; hands3d/ mani 3D; kid/ viaggio dei bambini
 public/         icone e manifesto per installare l'app
-tests/          test Vitest
+tests/          test Vitest; e2e/ prove nel browser; editions/ note di confronto delle edizioni
 pi/led-strip/   servizio Python per il Raspberry
 audio/          servizio Python che riconosce le note nell'audio
-tools/          generatore dei contenuti, elenco dei testi da tradurre, banco di prova del microfono
+tools/          generatore dei contenuti, lettura delle edizioni (editions/), elenco dei testi da tradurre, banco di prova del microfono
 ```
 
 Un solo modello musicale: posizioni in quarti, battute, tempo, durate, altezze MIDI,
@@ -843,7 +947,7 @@ o autenticazione.
 
 ## Test automatici
 
-`npm test` esegue 455 test in 26 file. I servizi Python hanno i loro: `npm run audio -- --test`
+`npm test` esegue 527 test in 31 file. I servizi Python hanno i loro: `npm run audio -- --test`
 e `python -m unittest` in `pi/led-strip`.
 
 | File | Che cosa copre |
@@ -872,10 +976,19 @@ e `python -m unittest` in `pi/led-strip`.
 | `tests/piano.test.ts` | campioni presenti, nota più vicina, velocità di lettura, tocco, silenzio iniziale |
 | `tests/mic.test.ts` | spettro; note singole, attese, accordi, ribattute; ottave e tasti vicini non accettati; rumori e voce; clic del metronomo; altre frequenze di campionamento; strumento calante |
 | `tests/micManager.test.ts` | dall'audio alle note dell'app con l'istante giusto; suoni dell'app scartati; cuffia; permesso negato, microfono assente, occupato, scollegato; cambio di microfono; pratica «Aspetta che suoni» e «A tempo» con il ritardo del microfono |
+| `tests/form.test.ts`, `tests/dynamics.test.ts` | ritornelli, prima e seconda volta, Da Capo, terzine; dinamica letta, scritta e misurata |
+| `tests/editions.test.ts` | ogni brano d'autore, nota per nota, contro l'edizione |
+| `tests/device.test.ts` | taratura del ritardo, ritmo settimanale, esportazione MIDI e WAV, schermo acceso |
+| `tests/device-audio.test.ts` | analisi audio nel dispositivo: note, battito, accordi, filtro delle note in più |
 | `tests/i18n.test.ts` | scelta della lingua, segnaposto, plurali, nomi delle note in ogni lingua, lettere della tastiera del computer, file delle traduzioni completi e coerenti, messaggi del servizio audio |
 
+`npm run test:e2e` costruisce l'app e la prova in Chromium con una tastiera simulata (`tests/e2e/`): prima lezione,
+ritornelli e Da Capo, dinamica, audio trasformato nel dispositivo, telefono, viaggio dei bambini, uso senza
+rete in una sottocartella, lingue.
+
 A ogni push e a ogni pull request `.github/workflows/check.yml` esegue `npm run check`
-(tipi, test, build) e i test del servizio della striscia LED. I test del servizio audio
+(tipi, test, build), le prove nel browser e i test del servizio della striscia LED. Dependabot
+(`.github/dependabot.yml`) propone gli aggiornamenti delle dipendenze. I test del servizio audio
 restano locali, perché hanno bisogno dell'ambiente Python con i modelli. Lo stesso controllo
 si può avviare a mano dalla scheda Actions del repository («Run workflow»).
 
@@ -909,9 +1022,8 @@ si può avviare a mano dalla scheda Actions del repository («Run workflow»).
   [Limiti dell'ascolto dal microfono](#limiti-dellascolto-dal-microfono).
 - «A tempo» ha bisogno che la scheda sia in primo piano: i browser rallentano le schede
   nascoste e il cursore si ferma.
-- La latenza del sistema non è compensata: la tolleranza per «a tempo» è fissa (90 ms) e
-  si cambia in `src/config.ts`, non dall'interfaccia. Con il microfono si toglie solo il
-  ritardo d'ingresso dichiarato dal browser.
+- Il ritardo di cuffie e altoparlanti si corregge solo se lo misuri («Tastiera» → «Taratura del
+  ritardo»). La tolleranza per «A tempo» è fissa (90 ms) e si cambia in `src/config.ts`.
 - Con il mouse la demo non può suonare accordi.
 - Copia e ripristino dei dati sono coperti dai test automatici; nell'interfaccia non sono
   stati provati a mano.
@@ -923,7 +1035,7 @@ si può avviare a mano dalla scheda Actions del repository («Run workflow»).
   principali dell'app completa e del viaggio dei bambini, senza violazioni. Non è stata
   provata con un lettore di schermo né da persone che lo usano ogni giorno.
 - Le traduzioni non sono state rilette da persone madrelingua (vedi [Lingue](#lingue)).
-- Il corso (livelli, unità 13–16, mondi nuovi dei bambini) non è stato provato da persone che
+- Il corso (livelli, unità 13–32, mondi nuovi dei bambini) non è stato provato da persone che
   stanno imparando: difficoltà e tempi sono stati decisi a tavolino.
 - «Il tocco» è stato provato con una tastiera simulata, non con uno strumento vero; le soglie
   non sono tarate su esecuzioni reali.
@@ -931,9 +1043,8 @@ si può avviare a mano dalla scheda Actions del repository («Run workflow»).
 ## Fuori da questa versione
 
 - PDF, foto e scansioni (OMR).
-- Ritornelli, finali alternativi e salti eseguiti nell'ordine reale.
-- Valutazione del pedale; dinamica dentro i brani (si allena a parte in «Piano e forte»);
-  legato e staccato dal microfono.
+- Salti al Segno e alla Coda.
+- Pedale: né lezioni né valutazione. Legato, staccato e dinamica dal microfono.
 - Con il microfono: base musicale dagli altoparlanti, riconoscimento sicuro di ciò che si
   suona liberamente con due mani.
 - Sincronizzazione tra dispositivi, account, cloud.
@@ -945,5 +1056,9 @@ si può avviare a mano dalla scheda Actions del repository («Run workflow»).
 - Modello della mano: `generic-hand` di WebXR Input Profiles, licenza MIT (`src/ui/hands3d/LICENSE-hand.md`).
 - Carattere Instrument Sans, licenza SIL OFL 1.1 (`src/assets/fonts/`).
 - three.js, licenza MIT.
+- Basic Pitch di Spotify, modello compreso, licenza Apache 2.0
+  (`src/transcribe/browser/LICENSE-basic-pitch.txt`); TensorFlow.js di Google, licenza Apache 2.0.
+- Edizioni del Mutopia Project, pubblico dominio (CC0).
+- La build scrive in `licenze.txt` le licenze di tutte le librerie comprese nell'app.
 - Suoni di pianoforte: Salamander Grand Piano V3 di Alexander Holm, licenza CC BY 3.0, accorciati e
   convertiti con `tools/piano-samples.py` (`src/assets/piano/LICENSE-salamander.txt`).

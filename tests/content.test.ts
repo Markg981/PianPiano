@@ -56,7 +56,7 @@ describe('pacchetto di base', () => {
   it('si carica senza errori e contiene almeno 8 brani', () => {
     expect(library.errors).toEqual([]);
     expect(library.pieces.length).toBeGreaterThanOrEqual(8);
-    expect(library.pieces.length).toBe(36);
+    expect(library.pieces.length).toBe(70);
   });
 
   it('ogni brano ha id univoco e dati di provenienza completi', () => {
@@ -68,7 +68,7 @@ describe('pacchetto di base', () => {
         expect(field.trim().length).toBeGreaterThan(0);
       }
       expect(piece.level).toBeGreaterThanOrEqual(1);
-      expect(piece.level).toBeLessThanOrEqual(5);
+      expect(piece.level).toBeLessThanOrEqual(10);
       expect(piece.origin).toBe('pack');
       expect(piece.format).toBe('musicxml');
     }
@@ -149,7 +149,7 @@ describe('manifesto dei pacchetti', () => {
     ['id del brano duplicato', { ...manifest, pieces: [entry, { ...entry, file: 'due.musicxml' }] }],
     ['file dentro una cartella', { ...manifest, pieces: [{ ...entry, file: '../uno.musicxml' }] }],
     ['estensione non ammessa', { ...manifest, pieces: [{ ...entry, file: 'uno.pdf' }] }],
-    ['livello fuori scala', { ...manifest, pieces: [{ ...entry, level: 9 }] }],
+    ['livello fuori scala', { ...manifest, pieces: [{ ...entry, level: 11 }] }],
     ['licenza mancante', { ...manifest, pieces: [{ ...entry, license: '' }] }],
     ['fonte mancante', { ...manifest, pieces: [{ ...entry, source: undefined }] }],
     ['abilità non testuali', { ...manifest, pieces: [{ ...entry, skills: [1, 2] }] }],
@@ -209,10 +209,10 @@ describe('costruzione della libreria', () => {
 describe('percorso didattico', () => {
   const specsOf = (exercise: Exercise): PieceSpec[] => (exercise.kind === 'find' ? [] : [exercise.spec]);
 
-  it('ha 32 lezioni con id univoci, in ordine di unità, e copre le 16 unità', () => {
-    expect(LESSONS).toHaveLength(32);
+  it('ha 64 lezioni con id univoci, in ordine di unità, e copre le 32 unità', () => {
+    expect(LESSONS).toHaveLength(64);
     expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length);
-    expect(UNITS.map((u) => u.unit)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+    expect(UNITS.map((u) => u.unit)).toEqual(Array.from({ length: 32 }, (_, i) => i + 1));
     for (let i = 1; i < LESSONS.length; i++) expect(LESSONS[i].unit).toBeGreaterThanOrEqual(LESSONS[i - 1].unit);
     for (const unit of UNITS) expect(LESSONS.some((l) => l.unit === unit.unit), `unità ${unit.unit}`).toBe(true);
   });

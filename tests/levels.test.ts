@@ -38,7 +38,8 @@ describe('programma di studio per livelli', () => {
     const library = new Map(loadPacks().pieces.map((p) => [p.id, p]));
     const seen = new Set<string>();
     let before = 0;
-    LEVELS.forEach((level) => {
+    let hardest = 0;
+    LEVELS.forEach((level, i) => {
       expect(level.need).toBeGreaterThanOrEqual(2);
       // Almeno due brani in più di quelli richiesti: scegliere è parte del metodo.
       expect(level.repertoire.length).toBeGreaterThanOrEqual(level.need + 2);
@@ -47,10 +48,18 @@ describe('programma di studio per livelli', () => {
         expect(seen.has(id), id).toBe(false);
         seen.add(id);
       }
-      // La difficoltà cresce con il livello: la media dei brani non torna mai indietro.
+      // Nella prima metà cresce la media. Dal quinto livello ogni argomento nuovo comincia da uno
+      // studio facile e arriva a un brano d'autore: lì a non tornare indietro è il brano più difficile.
       const mean = level.repertoire.reduce((sum, id) => sum + library.get(id)!.level, 0) / level.repertoire.length;
-      expect(mean).toBeGreaterThan(before);
-      before = mean;
+      const top = Math.max(...level.repertoire.map((id) => library.get(id)!.level));
+      if (i < 5) {
+        expect(mean).toBeGreaterThan(before);
+        before = mean;
+      } else {
+        expect(mean).toBeGreaterThan(4);
+      }
+      expect(top).toBeGreaterThanOrEqual(hardest);
+      hardest = top;
     });
     // Il primo livello non chiede brani difficili.
     expect(Math.max(...LEVELS[0].repertoire.map((id) => library.get(id)!.level))).toBeLessThanOrEqual(2);

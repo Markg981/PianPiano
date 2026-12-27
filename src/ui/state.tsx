@@ -14,6 +14,7 @@ import { Synth } from '../audio/synth';
 import { libraryPieceFromImported, loadPacks, type LibraryPiece } from '../content/packs';
 import type { AttemptResult } from '../engine/types';
 import { instrumentRange, type InstrumentProfile } from '../instruments/profile';
+import { normalizeLatency, type LatencyPath, type LatencySettings } from '../engine/latency';
 import { LedClient } from '../leds/client';
 import { defaultLedSettings, type LedSettings } from '../leds/frame';
 import { browserMicProvider } from '../mic/capture';
@@ -38,6 +39,7 @@ import type {
 
 import { setSpeechListener } from './kid/voice';
 import { hashToRoute, routeToHash } from './routes';
+import { screenAwake } from './wakeLock';
 import { tr } from '../i18n';
 
 export type TrainTab = 'sight' | 'ear' | 'technique' | 'accompany' | 'dynamics' | 'rhythm' | 'recordings';
@@ -54,6 +56,7 @@ export type Route =
   | { name: 'progress' }
   | { name: 'instrument' }
   | { name: 'settings' }
+  | { name: 'about' }
   | { name: 'onboarding' }
   | { name: 'assessment' };
 
@@ -70,6 +73,9 @@ const ledClient = new LedClient();
 const LED_META = 'ledSettings';
 /** Anche il microfono è di questo dispositivo. */
 const MIC_META = 'micSettings';
+/** Il ritardo dipende da altoparlanti e ingresso di questo dispositivo. */
+const LATENCY_META = 'latency';
+const DAYS_KEPT = 200;
 
 /**
  * Il primo tocco o tasto premuto nella pagina: prima di allora il browser non lascia partire
@@ -119,6 +125,10 @@ export interface AppContextValue {
   mic: MicState;
   micSettings: MicSettings;
   updateMic: (patch: Partial<MicSettings>) => Promise<void>;
+  /** Ritardo misurato per ogni strada da cui arrivano le note, e quello che vale adesso. */
+  latency: LatencySettings;
+  latencyPath: LatencyPath;
+  updateLatency: (path: LatencyPath, ms: number | null) => Promise<void>;
   /** L'app sente lo strumento vero: tastiera collegata col cavo oppure microfono in ascolto. */
   hears: boolean;
   route: Route;
@@ -172,6 +182,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const savedLedsRef = useRef<Partial<LedSettings>>({});
   const [micSettings, setMicSettings] = useState<MicSettings>(defaultMicSettings);
   const micSettingsRef = useRef(micSettings);
+  const [latency, setLatency] = useState<LatencySettings>({});
+  const latencyRef = useRef<LatencySettings>({});
   const [route, setRoute] = useState<Route>(() => hashToRoute(window.location.hash) ?? { name: 'dashboard' });
 
   const repoRef = useRef<Repository | null>(null);
@@ -249,9 +261,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const last = await r.getMeta<string>('lastProfileId');
         const ledMeta = await r.getMeta<Partial<LedSettings>>(LED_META);
         const micMeta = await r.getMeta<Partial<MicSettings>>(MIC_META);
+        const latencyMeta = normalizeLatency(await r.getMeta<unknown>(LATENCY_META));
         if (!alive) return;
         savedLedsRef.current = ledMeta ?? {};
         setSavedLeds(savedLedsRef.current);
+        latencyRef.current = latencyMeta;
+        setLatency(latencyMeta);
         micSettingsRef.current = normalizeMicSettings(micMeta);
         setMicSettings(micSettingsRef.current);
         const current = list.find((p) => p.id === last) ?? list[0] ?? null;
@@ -332,6 +347,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () =>
       hub.onNote((e) => {
         if (e.type === 'noteOn') {
+          screenAwake.note();
           if (e.source === 'demo' || (e.source === 'midi' && keySoundRef.current)) {
             synth.ensure();
             synth.noteOn(e.midi, e.velocity);
@@ -415,7 +431,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (patch: Partial<TrainingState>) => {
       const old = profileRef.current?.training ?? {};
       const today = localDay(Date.now());
-      const days = old.days?.[0] === today ? old.days : [today, ...(old.days ?? [])].slice(0, 60);
+      const days = old.days?.[0] === today ? old.days : [today, ...(old.days ?? [])].slice(0, DAYS_KEPT);
       await updateProfile({ training: { ...old, days, ...patch } });
     },
     [updateProfile],
@@ -444,6 +460,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     micSettingsRef.current = { ...micSettingsRef.current, ...patch };
     setMicSettings(micSettingsRef.current);
     await need().setMeta(MIC_META, micSettingsRef.current);
+  }, []);
+
+  const updateLatency = useCallback(async (path: LatencyPath, ms: number | null) => {
+    const next = { ...latencyRef.current };
+    if (ms === null) delete next[path];
+    else next[path] = ms;
+    latencyRef.current = next;
+    setLatency(next);
+    await need().setMeta(LATENCY_META, next);
   }, []);
 
   // L'accordatura imparata ascoltando si conserva: alla prossima apertura si parte già da lì.
@@ -598,6 +623,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     mic,
     micSettings,
     updateMic,
+    latency,
+    latencyPath: midi.connected ? 'midi' : mic.listening ? 'mic' : 'screen',
+    updateLatency,
     hears: midi.connected || mic.listening,
     route,
     navigate,

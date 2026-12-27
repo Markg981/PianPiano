@@ -39,7 +39,7 @@ const SECTIONS = ['profiles', 'instruments', 'lessonProgress', 'pieceProgress', 
 export function validateBackup(input: unknown): BackupValidation {
   const errors: string[] = [];
   if (!isObj(input)) return { ok: false, errors: [tr('Il file non contiene un archivio di PianPiano.')] };
-  if (input.format !== APP_INFO.exportFormat) {
+  if (input.format !== APP_INFO.exportFormat && !APP_INFO.oldExportFormats.includes(String(input.format))) {
     return { ok: false, errors: [tr('Il file non è un\'esportazione di PianPiano (campo "format" mancante o diverso).')] };
   }
   if (!isNum(input.schemaVersion) || !Number.isInteger(input.schemaVersion)) {

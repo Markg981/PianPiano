@@ -161,7 +161,7 @@ describe('traguardi di ragazzi e adulti', () => {
     const list = milestones(zero);
     expect(list.some((m) => m.done)).toBe(false);
     expect(new Set(list.map((m) => m.id)).size).toBe(list.length);
-    expect(milestones({ ...zero, lessons: 3 }).find((m) => m.id === 'lessons-half')).toMatchObject({ done: false, progress: '3 di 7' });
+    expect(milestones({ ...zero, lessons: 3 }).find((m) => m.id === 'lessons-half')).toMatchObject({ done: false, progress: '3 di 4' });
   });
   it('si raggiungono con i fatti', () => {
     const list = milestones({ lessons: 14, lessonsTotal: 14, pieces: 6, piecesTimed: 5, twoHandsTimed: true, noAids: true, days: 30, recordings: 2, sightLevel: 4, techniqueBpm: 104 });

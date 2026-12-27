@@ -8,6 +8,9 @@ import { localeInfo, num, tr } from '../../i18n';
 
 const STATUS_TEXT = { off: tr('Spenta'), connecting: tr('Collegamento…'), connected: tr('✓ Raspberry collegato'), error: tr('Non collegata') } as const;
 
+/** Da una pagina https il collegamento alla rete di casa passa da un permesso del browser. */
+const ONLINE = typeof location !== 'undefined' && location.protocol === 'https:';
+
 export function LedSettingsCard() {
   const { leds, ledClient, updateLeds, range, profile } = useApp();
   const state = useSyncExternalStore(ledClient.subscribe, ledClient.getState);
@@ -122,6 +125,11 @@ export function LedSettingsCard() {
           <p id="led-code-note" className="small muted">
             {tr('Il codice è quello che il Raspberry mostra alla fine dell’installazione: senza, nessun altro dispositivo della rete di casa può comandare la striscia. Lascialo vuoto solo se hai avviato il servizio senza codice.')}
           </p>
+          {ONLINE && state.status !== 'connected' && (
+            <p className="small muted">
+              {tr('Stai usando la versione online: il browser può chiederti il permesso di raggiungere i dispositivi della rete di casa, e va concesso. Funziona con Chrome ed Edge recenti; con gli altri browser apri l’app dal computer, da localhost. Il Raspberry deve avere autorizzato questa pagina: {0}', location.origin)}
+            </p>
+          )}
           {badUrl && <p className="small">{tr('Indirizzo non valido. Esempio: pianpiano.local oppure 192.168.1.40')}</p>}
           {state.message && <p className="small muted">{state.message}</p>}
 

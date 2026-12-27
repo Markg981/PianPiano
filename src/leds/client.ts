@@ -143,7 +143,7 @@ export class LedClient {
             message:
               m.reason === 'code'
                 ? tr('Il Raspberry non accetta il codice: controlla che sia quello mostrato alla fine dell’installazione.')
-                : tr('Il Raspberry non accetta questa pagina: apri l’app da localhost oppure autorizzala con --allow-origin.'),
+                : tr('Il Raspberry non accetta questa pagina. Autorizzala rifacendo l’installazione sul Raspberry con: sudo bash install.sh {0}', typeof location === 'undefined' ? '' : location.origin),
           });
           return;
         }

@@ -7,6 +7,7 @@ import { audioToScore, defaultOptions } from '../../transcribe/arrange';
 import type { ArrangeOptions, AudioAnalysis } from '../../transcribe/arrange';
 import { analyseAudio, audioServiceReady } from '../../transcribe/client';
 import { buildVersions, chosenItems, VersionTable } from './VersionTable';
+import { useScreenAwake } from '../wakeLock';
 import { tr } from '../../i18n';
 import { rich } from '../../i18n/rich';
 
@@ -23,7 +24,12 @@ const VERSION_HINTS: Record<'piano' | 'song', Record<Version, string>> = {
   },
 };
 
-/** Da un file audio a uno o più brani: scelta del tipo, analisi nel servizio locale, correzioni, aggiunta. */
+/** Senza servizio sul computer l'analisi si fa qui, nel browser. */
+const CAN = typeof Worker !== 'undefined' && typeof WebAssembly !== 'undefined' && typeof OfflineAudioContext !== 'undefined';
+/** Il servizio risponde solo all'app aperta sullo stesso computer: dalla versione online non si cerca nemmeno. */
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+
+/** Da un file audio a uno o più brani: scelta del tipo, analisi (nel servizio del computer o qui nel browser), correzioni, aggiunta. */
 export function AudioImport({ file, onAdd, onClose }: {
   file: File;
   onAdd: (items: Array<{ title: string; score: Score }>) => Promise<void>;
@@ -38,9 +44,12 @@ export function AudioImport({ file, onAdd, onClose }: {
   const [chosen, setChosen] = useState<Version[]>(VERSIONS);
   const [title, setTitle] = useState(() => titleFromFileName(file.name));
   const [saving, setSaving] = useState(false);
+  useScreenAwake('audio-import', step !== null);
   const abort = useRef<AbortController | null>(null);
 
+  const onDevice = ready !== true;
   const check = () => {
+    if (!LOCAL) return setReady(false);
     setReady(null);
     void audioServiceReady().then(setReady);
   };
@@ -59,9 +68,13 @@ export function AudioImport({ file, onAdd, onClose }: {
     const control = new AbortController();
     abort.current = control;
     setError(null);
-    setStep({ text: tr('Invio al servizio locale'), progress: 0 });
+    setStep({ text: onDevice ? tr('Leggo il file') : tr('Invio al servizio locale'), progress: 0 });
     try {
-      const a = await analyseAudio(file, mode, (text, progress) => setStep({ text, progress }), control.signal);
+      const report = (text: string, progress: number) => setStep({ text, progress });
+      const a = onDevice
+        ? await import('../../transcribe/browser/device').then((m) => m.analyseOnDevice(file, mode, report, control.signal))
+        : await analyseAudio(file, mode, report, control.signal);
+      if (control.signal.aborted) return;
       setAnalysis(a);
       const { version: _, ...rest } = defaultOptions(a);
       setOptions(rest);
@@ -96,15 +109,34 @@ export function AudioImport({ file, onAdd, onClose }: {
         <b>{tr('«{0}» è un file audio.', file.name)}</b> {tr('L’app riconosce le note e ne ricava spartito, tasti e mani, in tre difficoltà.')}
       </p>
 
-      {ready === false && (
+      {!analysis && !step && !onDevice && (
+        <p className="small muted" role="status">
+          {tr('Il servizio audio del computer è acceso: l’analisi la fa lui, ed è la più precisa.')}
+        </p>
+      )}
+      {!analysis && !step && onDevice && ready !== null && (
         <div role="status">
           <p>
-            <b>{tr('Serve il servizio audio.')}</b>{' '}
-            {rich('Nella cartella di PianPiano apri un secondo terminale e scrivi {0}. La prima volta scarica i programmi necessari e può richiedere diversi minuti.', <code>npm run audio</code>)}
+            {CAN ? (
+              <>
+                <b>{tr('L’analisi si fa su questo dispositivo.')}</b> {tr('Il file non viene inviato a nessuno. Su un telefono può servire anche tutta la durata del brano: tieni la pagina aperta.')}
+              </>
+            ) : (
+              <b>{tr('Questo browser non può analizzare l’audio da solo: aggiornalo oppure usa il servizio audio su un computer.')}</b>
+            )}
           </p>
-          <button type="button" className="btn small" onClick={check}>
-            {tr('L’ho avviato: riprova')}
-          </button>
+          {LOCAL && (
+            <details>
+              <summary>{tr('Hai PianPiano sul computer? C’è un’analisi più precisa')}</summary>
+              <p>
+                {rich('Nella cartella di PianPiano apri un secondo terminale e scrivi {0}. La prima volta scarica i programmi necessari e può richiedere diversi minuti.', <code>npm run audio</code>)}{' '}
+                {tr('Separa la voce dagli strumenti e riconosce il pianoforte nota per nota.')}
+              </p>
+              <button type="button" className="btn small" onClick={check}>
+                {tr('L’ho avviato: riprova')}
+              </button>
+            </details>
+          )}
         </div>
       )}
 
@@ -117,7 +149,8 @@ export function AudioImport({ file, onAdd, onClose }: {
               <span>
                 <b>{tr('Una canzone')}</b>
                 <br />
-                <span className="small muted">{tr('Voce e strumenti: la destra suonerà la melodia, la sinistra gli accordi.')}</span>
+                <span className="small muted">{tr('Voce e strumenti: la destra suonerà la melodia, la sinistra gli accordi.')}
+                  {onDevice && ` ${tr('Qui la voce non viene separata dagli strumenti: la melodia può confondersi con altre parti acute.')}`}</span>
               </span>
             </label>
             <label className="choice">
@@ -130,7 +163,7 @@ export function AudioImport({ file, onAdd, onClose }: {
             </label>
           </fieldset>
           <div className="row">
-            <button type="button" className="btn primary" disabled={!ready} onClick={() => void start()}>
+            <button type="button" className="btn primary" disabled={ready === null || (onDevice && !CAN)} onClick={() => void start()}>
               {ready === null ? tr('Cerco il servizio audio…') : tr('Trasforma in spartito')}
             </button>
             <button type="button" className="btn ghost" onClick={onClose}>

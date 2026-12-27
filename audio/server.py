@@ -109,7 +109,7 @@ def make_handler(jobs):
             if self.command == "OPTIONS":
                 return self.reply(204)
             if self.command == "GET" and parts == ["health"]:
-                return self.reply(200, {"service": "pianova-audio", "version": 1})
+                return self.reply(200, {"service": "pianpiano-audio", "version": 1})
             if self.command == "POST" and parts == ["jobs"]:
                 return self.create(parse_qs(url.query).get("mode", [""])[0])
             if len(parts) == 2 and parts[0] == "jobs":

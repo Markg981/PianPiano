@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import type { Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -15,7 +15,7 @@ import react from '@vitejs/plugin-react';
  */
 function serviceWorker(): Plugin {
   return {
-    name: 'pianova-service-worker',
+    name: 'pianpiano-service-worker',
     apply: 'build',
     enforce: 'post',
     generateBundle(_options, bundle) {
@@ -36,8 +36,52 @@ function serviceWorker(): Plugin {
   };
 }
 
+/**
+ * `licenze.txt`: i testi delle licenze di tutto ciò che finisce nella build. Le librerie si
+ * ricavano da package.json e dalle loro dipendenze, così l'elenco non può restare indietro.
+ */
+function licences(): Plugin {
+  const text = () => {
+    const seen = new Set<string>();
+    const parts: string[] = [];
+    const add = (title: string, body: string) => parts.push(`${'='.repeat(78)}\n${title}\n${'='.repeat(78)}\n\n${body.trim()}\n`);
+    for (const [title, file] of [
+      ['Salamander Grand Piano V3', 'src/assets/piano/LICENSE-salamander.txt'],
+      ['Instrument Sans', 'src/assets/fonts/LICENSE-instrument-sans.txt'],
+      ['WebXR Input Profiles (generic-hand)', 'src/ui/hands3d/LICENSE-hand.md'],
+      ['Basic Pitch', 'src/transcribe/browser/LICENSE-basic-pitch.txt'],
+    ])
+      if (existsSync(file)) add(title, readFileSync(file, 'utf8'));
+    const visit = (name: string, from: string) => {
+      const nested = `${from}/node_modules/${name}`;
+      const dir = existsSync(nested) ? nested : `node_modules/${name}`;
+      if (seen.has(dir) || !existsSync(`${dir}/package.json`)) return;
+      seen.add(dir);
+      const pkg = JSON.parse(readFileSync(`${dir}/package.json`, 'utf8'));
+      const file = readdirSync(dir).find((f) => /^(licen[cs]e|copying)/i.test(f));
+      const license = typeof pkg.license === 'string' ? pkg.license : (pkg.license?.type ?? '');
+      add(`${name} ${pkg.version}${license ? ` (${license})` : ''}`, file ? readFileSync(`${dir}/${file}`, 'utf8') : `${license}\n${pkg.homepage ?? ''}`);
+      for (const dep of Object.keys(pkg.dependencies ?? {}).sort()) if (!dep.startsWith('@types/')) visit(dep, dir);
+    };
+    for (const dep of Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).dependencies).sort()) visit(dep, '.');
+    return parts.join('\n');
+  };
+  return {
+    name: 'pianpiano-licenze',
+    configureServer(server) {
+      server.middlewares.use('/licenze.txt', (_req, res) => {
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.end(text());
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'licenze.txt', source: text() });
+    },
+  };
+}
+
 const SERVICE_WORKER = `// Generato da vite.config.ts a ogni build: non modificarlo a mano.
-const CACHE = 'pianova-__VERSION__';
+const CACHE = 'pianpiano-__VERSION__';
 const FILES = __FILES__;
 
 self.addEventListener('install', (event) => {
@@ -48,7 +92,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('pianova-') && key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => /^(pianpiano|pianova)-/.test(key) && key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -73,7 +117,10 @@ self.addEventListener('fetch', (event) => {
 
 // Web MIDI e microfono richiedono un contesto sicuro: localhost in sviluppo, HTTPS in produzione.
 export default defineConfig({
-  plugins: [react(), serviceWorker()],
+  // Indirizzi relativi: la stessa build funziona alla radice di un sito e in una sottocartella
+  // (GitHub Pages pubblica in /PianPiano/).
+  base: './',
+  plugins: [react(), licences(), serviceWorker()],
   server: {
     host: 'localhost',
     port: 5173,
@@ -84,6 +131,7 @@ export default defineConfig({
   },
   preview: { host: 'localhost', port: 4173 },
   build: { chunkSizeWarningLimit: 1800 },
+  worker: { format: 'es' },
   test: {
     environment: 'jsdom',
     setupFiles: ['tests/setup.ts'],

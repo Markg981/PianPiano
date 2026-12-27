@@ -9,6 +9,10 @@ import type {
   Recording,
 } from './types';
 
+/**
+ * Nome di quando l'app si chiamava Pianova. Resta così apposta: è l'archivio di chi già la usa, e
+ * rinominarlo vorrebbe dire copiare tutti i suoi dati senza alcun vantaggio visibile.
+ */
 export const DB_NAME = 'pianova';
 /** Versione degli archivi IndexedDB (distinta dalla versione del formato di esportazione). */
 export const DB_VERSION = 2;

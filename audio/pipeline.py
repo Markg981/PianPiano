@@ -21,7 +21,7 @@ warnings.filterwarnings("ignore")
 
 RATE = 44100
 MAX_SECONDS = 600
-MODEL_DIR = Path(os.environ.get("PIANOVA_MODELS", Path(__file__).parent / "models"))
+MODEL_DIR = Path(os.environ.get("PIANPIANO_MODELS", Path(__file__).parent / "models"))
 SEPARATOR = {
     "file": "UVR_MDXNET_9482.onnx",
     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/source-separation-models/UVR_MDXNET_9482.onnx",
