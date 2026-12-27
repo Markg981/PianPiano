@@ -876,7 +876,8 @@ e `python -m unittest` in `pi/led-strip`.
 
 A ogni push e a ogni pull request `.github/workflows/check.yml` esegue `npm run check`
 (tipi, test, build) e i test del servizio della striscia LED. I test del servizio audio
-restano locali, perché hanno bisogno dell'ambiente Python con i modelli.
+restano locali, perché hanno bisogno dell'ambiente Python con i modelli. Lo stesso controllo
+si può avviare a mano dalla scheda Actions del repository («Run workflow»).
 
 ## Ipotesi e decisioni
 

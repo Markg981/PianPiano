@@ -1,9 +1,11 @@
 # Lo stesso controllo di «npm run check», a ogni push e a ogni pull request.
+# Si può avviare anche a mano: scheda Actions → Controllo → «Run workflow».
 name: Controllo
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
