@@ -7,9 +7,9 @@
  */
 const PROJECT = {
   /** Per esempio 'https://abcdefgh.supabase.co' */
-  url: '',
+  url: 'https://jguxenotnzartrluguef.supabase.co',
   /** Chiave pubblica: «Publishable key» (sb_publishable_…) oppure la vecchia «anon». */
-  key: '',
+  key: 'sb_publishable_RdKd-b-MRI31uH3KROOa9Q_8_DDaO-K',
   /** Chi gestisce gli account e dove scrivergli: compare nell'informativa. */
   owner: '',
   contact: '',
