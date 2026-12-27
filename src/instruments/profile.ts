@@ -1,6 +1,9 @@
+import type { NoteSource } from '../midi/input';
 import { MIDDLE_C } from '../music/pitch';
 import type { KeyRange } from '../music/range';
 import type { InstrumentPreset } from './presets';
+import { tr } from '../i18n';
+import { transposeLabel } from '../music/transpose';
 
 /**
  * Profilo strumento: descrive UNA tastiera di UN allievo (estensione in numeri MIDI).
@@ -90,29 +93,30 @@ export function startCalibration(): CalibrationState {
  * Avanza la calibrazione con il tasto appena premuto (un Note On).
  * `source` dice se il tasto arriva dallo strumento ('midi') o dalla tastiera a schermo ('demo').
  */
-export function calibrationNote(state: CalibrationState, midi: number, source: 'midi' | 'demo' = 'midi'): CalibrationState {
+export function calibrationNote(state: CalibrationState, midi: number, source: NoteSource = 'midi'): CalibrationState {
   if (!Number.isInteger(midi) || midi < 0 || midi > 127) return state;
-  const manual = state.manual || source === 'demo';
+  // Solo i numeri arrivati dal cavo MIDI sono una misura: il resto è un'indicazione.
+  const manual = state.manual || source !== 'midi';
   switch (state.step) {
     case 'lowest':
       return { ...state, step: 'highest', lowest: midi, manual, error: null };
     case 'highest': {
       const lowest = state.lowest ?? midi;
       if (midi <= lowest) {
-        return { ...state, error: 'Questo tasto non è più acuto del primo. Premi l\'ultimo tasto a destra.' };
+        return { ...state, error: tr('Questo tasto non è più acuto del primo. Premi l\'ultimo tasto a destra.') };
       }
       if (midi - lowest + 1 < MIN_CALIBRATED_KEYS) {
-        return { ...state, error: 'I due tasti sono troppo vicini: servono il primo tasto a sinistra e l\'ultimo a destra.' };
+        return { ...state, error: tr('I due tasti sono troppo vicini: servono il primo tasto a sinistra e l\'ultimo a destra.') };
       }
       return { ...state, step: 'middleC', highest: midi, manual, error: null };
     }
     case 'middleC': {
       if (state.lowest === null || state.highest === null) return state;
       if (midi < state.lowest || midi > state.highest) {
-        return { ...state, error: 'Questo tasto è fuori dall\'estensione appena rilevata. Riprova oppure salta questo passaggio.' };
+        return { ...state, error: tr('Questo tasto è fuori dall\'estensione appena rilevata. Riprova oppure salta questo passaggio.') };
       }
       if (midi % 12 !== 0) {
-        return { ...state, error: 'La nota ricevuta non è un Do. Cerca il Do vicino al centro della tastiera oppure salta questo passaggio.' };
+        return { ...state, error: tr('La nota ricevuta non è un Do. Cerca il Do vicino al centro della tastiera oppure salta questo passaggio.') };
       }
       return { ...state, step: 'done', middleC: midi, manual, error: null };
     }
@@ -191,9 +195,6 @@ export function applyCalibration(
 /** Avviso da mostrare quando il Do centrale ricevuto non è MIDI 60. */
 export function middleCWarning(offset: number | null): string | null {
   if (offset === null || offset === 0) return null;
-  const octaves = offset / 12;
-  const amount = Number.isInteger(octaves)
-    ? `${Math.abs(octaves)} ${Math.abs(octaves) === 1 ? 'ottava' : 'ottave'} ${offset > 0 ? 'sopra' : 'sotto'}`
-    : `${Math.abs(offset)} semitoni ${offset > 0 ? 'sopra' : 'sotto'}`;
-  return `Il Do che hai premuto arriva ${amount} rispetto al Do centrale (MIDI 60). Sullo strumento è probabilmente attiva una trasposizione o un cambio d'ottava: riportala a zero e ricalibra, oppure verifica di aver premuto il Do giusto.`;
+  const amount = transposeLabel(offset);
+  return tr('Il Do che hai premuto arriva {0} rispetto al Do centrale (MIDI 60). Sullo strumento è probabilmente attiva una trasposizione o un cambio d\'ottava: riportala a zero e ricalibra, oppure verifica di aver premuto il Do giusto.', amount);
 }

@@ -1,28 +1,34 @@
 {
-  "name": "pianova",
+  "name": "pianpiano",
   "private": true,
-  "version": "0.1.0",
-  "description": "Pianova — imparare tastiera e pianoforte con una tastiera MIDI (MVP locale, senza backend).",
+  "version": "0.6.0",
+  "description": "PianPiano — imparare tastiera e pianoforte con una tastiera MIDI (MVP locale, senza backend).",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "check": "tsc --noEmit && vitest run && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "content:build": "vite-node tools/build-content.ts"
+    "audio": "node tools/audio.mjs",
+    "content:build": "vite-node tools/build-content.ts",
+    "i18n": "vite-node tools/i18n-extract.ts",
+    "mic:eval": "vite-node tools/mic-eval.ts"
   },
   "dependencies": {
     "idb": "^8.0.0",
     "opensheetmusicdisplay": "^3.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^5.0.0",
     "fake-indexeddb": "^6.0.0",
     "jsdom": "^26.0.0",

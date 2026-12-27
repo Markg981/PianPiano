@@ -3,6 +3,7 @@ import { inMeasuresLabel, measureErrorScore, measuresLabel, roundBpm } from '../
 import type { AttemptResult, GuideView, PracticeMode } from '../engine/types';
 import type { HandSelection } from '../music/model';
 import type { MeasureLoop } from '../music/timeline';
+import { tr } from '../i18n';
 
 /**
  * Regole adattive trasparenti (non un chatbot). Ogni proposta porta con sé il motivo,
@@ -14,7 +15,7 @@ import type { MeasureLoop } from '../music/timeline';
 
 type Config = typeof ADAPTIVE_CONFIG;
 
-export type SuggestionKind = 'loop' | 'rhythm' | 'separate-hands' | 'raise-tempo' | 'fewer-aids' | 'together' | 'again';
+export type SuggestionKind = 'loop' | 'rhythm' | 'separate-hands' | 'raise-tempo' | 'fewer-aids' | 'together' | 'again' | 'aid';
 
 export interface Suggestion {
   kind: SuggestionKind;
@@ -27,6 +28,8 @@ export interface Suggestion {
     hands?: HandSelection;
     mode?: PracticeMode;
     view?: GuideView;
+    /** Quanti aiuti mostrare (vedi training/aids). */
+    aid?: 0 | 1 | 2 | 3;
   };
 }
 
@@ -89,8 +92,8 @@ export function suggestNext(attempts: AttemptResult[], ctx: AdaptiveContext, cfg
       const bpm = roundBpm(last.bpm * cfg.slowDownFactor);
       out.push({
         kind: 'loop',
-        title: `Ripeti ${measuresLabel(a.measureNumber, b.measureNumber)} a ${bpm} BPM`,
-        reason: `Il ${pct(best.score / total)} degli errori è concentrato ${inMeasuresLabel(a.measureNumber, b.measureNumber)}: ripetere da solo questo passaggio è più efficace che rifare tutto il brano.`,
+        title: tr('Ripeti {0} a {1} BPM', measuresLabel(a.measureNumber, b.measureNumber), bpm),
+        reason: tr('Il {0} degli errori è concentrato {1}: ripetere da solo questo passaggio è più efficace che rifare tutto il brano.', pct(best.score / total), inMeasuresLabel(a.measureNumber, b.measureNumber)),
         action: { loop: { start: a.measureIndex, end: b.measureIndex }, bpm, mode: last.mode },
       });
     }
@@ -102,11 +105,11 @@ export function suggestNext(attempts: AttemptResult[], ctx: AdaptiveContext, cfg
     const irregular = (last.early + last.late) / last.correctNotes;
     if (hitRatio >= cfg.pitchOkRatio && irregular >= cfg.timingIrregularRatio) {
       const bpm = roundBpm(last.bpm * cfg.slowDownFactor);
-      const direction = last.early > last.late ? 'in anticipo' : 'in ritardo';
+      const direction = last.early > last.late ? tr('in anticipo') : tr('in ritardo');
       out.push({
         kind: 'rhythm',
-        title: `Lavora sul ritmo a ${bpm} BPM con il metronomo`,
-        reason: `Le note sono giuste (${pct(hitRatio)}), ma ${pct(irregular)} degli attacchi è fuori tempo, soprattutto ${direction}. Rallentare aiuta a sentire il battito.`,
+        title: tr('Lavora sul ritmo a {0} BPM con il metronomo', bpm),
+        reason: tr('Le note sono giuste ({0}), ma {1} degli attacchi è fuori tempo, soprattutto {2}. Rallentare aiuta a sentire il battito.', pct(hitRatio), pct(irregular), direction),
         action: { bpm, mode: 'timed', loop: last.loop },
       });
     }
@@ -121,11 +124,11 @@ export function suggestNext(attempts: AttemptResult[], ctx: AdaptiveContext, cfg
     if (struggling) {
       out.push({
         kind: 'separate-hands',
-        title: 'Prova a mani separate, prima la destra',
+        title: tr('Prova a mani separate, prima la destra'),
         reason:
           last.mode === 'timed'
-            ? `A mani unite hai suonato ${pct(hitRatio)} delle note attese: studiare una mano per volta rende più facile rimetterle insieme.`
-            : `A mani unite ci sono stati ${last.wrongNotes} tasti sbagliati su ${last.expectedNotes} note: studiare una mano per volta rende più facile rimetterle insieme.`,
+            ? tr('A mani unite hai suonato {0} delle note attese: studiare una mano per volta rende più facile rimetterle insieme.', pct(hitRatio))
+            : tr('A mani unite ci sono stati {0} tasti sbagliati su {1} note: studiare una mano per volta rende più facile rimetterle insieme.', last.wrongNotes, last.expectedNotes),
         action: { hands: 'R', mode: last.mode, loop: last.loop },
       });
     }
@@ -138,30 +141,30 @@ export function suggestNext(attempts: AttemptResult[], ctx: AdaptiveContext, cfg
     if (last.hands !== 'both' && ctx.twoHands) {
       out.push({
         kind: 'together',
-        title: 'Unisci le due mani',
-        reason: `Gli ultimi ${cfg.stableAttempts} tentativi a mani separate sono stati stabili: è il momento di provare insieme, anche più lentamente.`,
+        title: tr('Unisci le due mani'),
+        reason: tr('Gli ultimi {0} tentativi a mani separate sono stati stabili: è il momento di provare insieme, anche più lentamente.', cfg.stableAttempts),
         action: { hands: 'both', bpm: roundBpm(last.bpm * cfg.slowDownFactor), mode: last.mode },
       });
     } else if (last.mode === 'wait') {
       out.push({
         kind: 'raise-tempo',
-        title: 'Prova "A tempo" con il metronomo',
-        reason: `Negli ultimi ${cfg.stableAttempts} tentativi le note erano quasi tutte giuste: ora puoi allenare anche il ritmo.`,
+        title: tr('Prova "A tempo" con il metronomo'),
+        reason: tr('Negli ultimi {0} tentativi le note erano quasi tutte giuste: ora puoi allenare anche il ritmo.', cfg.stableAttempts),
         action: { mode: 'timed', bpm: roundBpm(Math.min(ctx.targetBpm, last.bpm) * cfg.slowDownFactor) },
       });
     } else if (last.bpm < ctx.targetBpm) {
       const bpm = Math.min(ctx.targetBpm, Math.max(last.bpm + 4, roundBpm(last.bpm * cfg.speedUpFactor)));
       out.push({
         kind: 'raise-tempo',
-        title: `Alza il tempo a ${bpm} BPM`,
-        reason: `Gli ultimi ${cfg.stableAttempts} tentativi a ${last.bpm} BPM sono stati stabili (note giuste e attacchi puntuali).`,
+        title: tr('Alza il tempo a {0} BPM', bpm),
+        reason: tr('Gli ultimi {0} tentativi a {1} BPM sono stati stabili (note giuste e attacchi puntuali).', cfg.stableAttempts, last.bpm),
         action: { bpm, mode: 'timed' },
       });
     } else if (last.view !== 'score') {
       out.push({
         kind: 'fewer-aids',
-        title: 'Prova con il solo spartito',
-        reason: `Sei stabile al tempo del brano: togliere la guida dei tasti allena la lettura.`,
+        title: tr('Prova con il solo spartito'),
+        reason: tr('Sei stabile al tempo del brano: togliere la guida dei tasti allena la lettura.'),
         action: { view: 'score', mode: last.mode },
       });
     }
@@ -175,8 +178,8 @@ export function suggestNext(attempts: AttemptResult[], ctx: AdaptiveContext, cfg
       title: p.text,
       reason:
         p.kind === 'rhythm'
-          ? `${capitalize(inMeasuresLabel(p.fromNumber, p.toNumber))} alcuni attacchi erano fuori tempo.`
-          : `${capitalize(inMeasuresLabel(p.fromNumber, p.toNumber))} ci sono state note sbagliate o mancanti.`,
+          ? tr('{0} alcuni attacchi erano fuori tempo.', capitalize(inMeasuresLabel(p.fromNumber, p.toNumber)))
+          : tr('{0} ci sono state note sbagliate o mancanti.', capitalize(inMeasuresLabel(p.fromNumber, p.toNumber))),
       action: { loop: { start: p.startMeasure, end: p.endMeasure }, bpm: p.suggestedBpm, mode: last.mode },
     });
   }

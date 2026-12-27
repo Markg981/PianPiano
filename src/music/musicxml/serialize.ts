@@ -85,11 +85,12 @@ export function scoreToMusicXml(score: Score): string {
   out.push(`  <work><work-title>${esc(score.title)}</work-title></work>`);
   out.push('  <identification>');
   if (score.composer) out.push(`    <creator type="composer">${esc(score.composer)}</creator>`);
-  out.push('    <encoding><software>Pianova</software></encoding>');
+  out.push('    <encoding><software>PianPiano</software></encoding>');
   out.push('  </identification>');
   out.push('  <part-list><score-part id="P1"><part-name>Pianoforte</part-name></score-part></part-list>');
   out.push('  <part id="P1">');
 
+  const slurs = pairedSlurs(score);
   const byMeasure = new Map<number, ScoreNote[]>();
   for (const n of score.notes) {
     const list = byMeasure.get(n.measureIndex);
@@ -181,6 +182,8 @@ export function scoreToMusicXml(score: Score): string {
                 accidental: accidentals.get(voiceNotes[j].id),
                 wholeMeasureRest:
                   voiceNotes[j].rest && !voiceNotes[j].type && Math.abs(voiceNotes[j].duration - measure.length) < EPS,
+                slurStart: slurs.starts.has(voiceNotes[j].id),
+                slurStop: slurs.stops.has(voiceNotes[j].id),
               }),
             );
             j++;
@@ -223,9 +226,33 @@ function computeAccidentals(staffNotes: ScoreNote[], fifths: number): Map<string
   return result;
 }
 
+/**
+ * Archi di legato da scrivere davvero: solo quelli che hanno sia l'inizio sia la fine tra le
+ * note presenti. Un estratto (un loop, una mano sola) può tagliare un arco a metà, e un arco
+ * aperto e mai chiuso verrebbe disegnato fino in fondo al rigo.
+ */
+function pairedSlurs(score: Score): { starts: Set<string>; stops: Set<string> } {
+  const starts = new Set<string>();
+  const stops = new Set<string>();
+  const open = new Map<string, ScoreNote>();
+  const ordered = [...score.notes].sort((a, b) => a.onset - b.onset || (a.midi ?? -1) - (b.midi ?? -1));
+  for (const n of ordered) {
+    if (n.rest) continue;
+    const key = `${n.staff}-${n.voice}`;
+    const from = open.get(key);
+    if (n.slurStop && from && from.id !== n.id) {
+      starts.add(from.id);
+      stops.add(n.id);
+      open.delete(key);
+    }
+    if (n.slurStart) open.set(key, n);
+  }
+  return { starts, stops };
+}
+
 function noteXml(
   n: ScoreNote,
-  o: { chord: boolean; div: number; voice: number; staff?: number; accidental?: string; wholeMeasureRest: boolean },
+  o: { chord: boolean; div: number; voice: number; staff?: number; accidental?: string; wholeMeasureRest: boolean; slurStart?: boolean; slurStop?: boolean },
 ): string {
   const parts: string[] = ['      <note>'];
   if (o.chord) parts.push('<chord/>');
@@ -258,7 +285,10 @@ function noteXml(
   if (!n.rest) {
     if (n.tieStop) notations.push('<tied type="stop"/>');
     if (n.tieStart) notations.push('<tied type="start"/>');
+    if (o.slurStop) notations.push('<slur type="stop" number="1"/>');
+    if (o.slurStart) notations.push('<slur type="start" number="1"/>');
     if (n.fingering) notations.push(`<technical><fingering>${n.fingering}</fingering></technical>`);
+    if (n.staccato) notations.push('<articulations><staccato/></articulations>');
   }
   if (notations.length) parts.push(`<notations>${notations.join('')}</notations>`);
   parts.push('</note>');

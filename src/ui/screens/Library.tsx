@@ -5,18 +5,28 @@ import { IMPORT_LIMITS } from '../../config';
 import { IMPORTED_PREFIX, skillLabel } from '../../content/packs';
 import type { LibraryPiece } from '../../content/packs';
 import { newId } from '../../instruments/profile';
-import { ACCEPTED_EXTENSIONS, importErrorMessage, importFromBytes, SUPPORTED_FORMATS_TEXT } from '../../music/import';
+import { ACCEPTED_EXTENSIONS, importErrorMessage, openFile, SUPPORTED_FORMATS_TEXT } from '../../music/import';
 import { midiToScore } from '../../music/midi-file/parse';
 import type { ParsedMidi } from '../../music/midi-file/parse';
 import type { Hand, Score, ScoreIssue } from '../../music/model';
 import { midiNameWithOctave } from '../../music/pitch';
 import { checkRange } from '../../music/range';
 import { transposeLabel, transposeScore } from '../../music/transpose';
+import { bandOf, BANDS } from '../../music/difficulty';
+import type { Band } from '../../music/difficulty';
 import type { ImportedPiece } from '../../storage/types';
+import { AUDIO_EXTENSIONS, isAudioFile } from '../../transcribe/client';
+import { LevelMeter } from '../components/LevelMeter';
+import { AudioImport } from '../components/AudioImport';
+import { buildVersions, chosenItems, VersionTable } from '../components/VersionTable';
+import { VERSIONS } from '../../music/simplify';
+import type { Version } from '../../music/simplify';
 import { formatDuration, levelLabel } from '../labels';
 import { useApp } from '../state';
+import { localeTag, plural, tr } from '../../i18n';
+import { rich } from '../../i18n/rich';
 
-type TrackChoice = Hand | 'none';
+type TrackChoice = Hand | 'both' | 'none';
 
 interface PendingMidi {
   fileName: string;
@@ -28,7 +38,7 @@ interface PendingMidi {
 interface ImportedNotice {
   rawId: string;
   title: string;
-  format: 'musicxml' | 'midi';
+  format: ImportedPiece['format'];
   measures: number;
   issues: ScoreIssue[];
 }
@@ -58,7 +68,7 @@ export function Library() {
 
   const [query, setQuery] = useState('');
   const [favOnly, setFavOnly] = useState(false);
-  const [level, setLevel] = useState<'all' | number>('all');
+  const [level, setLevel] = useState<'all' | Band>('all');
   const [hands, setHands] = useState<HandsFilter>('all');
   const [duration, setDuration] = useState<DurationFilter>('all');
   const [skill, setSkill] = useState('all');
@@ -66,7 +76,9 @@ export function Library() {
 
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [pendingAudio, setPendingAudio] = useState<File | null>(null);
   const [pendingMidi, setPendingMidi] = useState<PendingMidi | null>(null);
+  const [midiVersions, setMidiVersions] = useState<Version[]>(VERSIONS);
   const [notice, setNotice] = useState<ImportedNotice | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -87,10 +99,16 @@ export function Library() {
     return map;
   }, [library, pieceProgress, instrumentKey, range]);
 
-  const levels = useMemo(
-    () => [...new Set(library.map((p) => p.level).filter((l): l is number => l !== null))].sort((a, b) => a - b),
-    [library],
-  );
+  /** Le tre versioni del MIDI in attesa, ricalcolate quando cambiano le tracce o le mani. */
+  const midiResults = useMemo(() => {
+    if (!pendingMidi) return [];
+    const assignment: Record<number, Hand | 'both'> = {};
+    for (const track of pendingMidi.parsed.tracks) {
+      const choice = pendingMidi.choices[track.index];
+      if (choice && choice !== 'none') assignment[track.index] = choice;
+    }
+    return buildVersions((version) => midiToScore(pendingMidi.parsed, assignment, pendingMidi.title, version));
+  }, [pendingMidi]);
   const skills = useMemo(() => [...new Set(library.flatMap((p) => p.skills))].sort(), [library]);
 
   if (!profile) return null;
@@ -99,7 +117,7 @@ export function Library() {
   const q = query.trim().toLowerCase();
   const shown = library.filter((p) => {
     if (favOnly && !favorites.has(p.id)) return false;
-    if (level !== 'all' && p.level !== level) return false;
+    if (level !== 'all' && bandOf(p.level) !== level) return false;
     if (hands === 'one' && p.twoHands) return false;
     if (hands === 'two' && !p.twoHands) return false;
     if (duration === 'short' && p.durationSec > 30) return false;
@@ -113,6 +131,10 @@ export function Library() {
     }
     return true;
   });
+  const shelves = BANDS.map((band) => ({
+    band,
+    pieces: shown.filter((p) => bandOf(p.level) === band.id).sort((a, b) => a.level - b.level || a.title.localeCompare(b.title, localeTag())),
+  })).filter((s) => s.pieces.length > 0);
 
   const togglePreview = (piece: LibraryPiece) => {
     if (playingId === piece.id) {
@@ -132,7 +154,7 @@ export function Library() {
     void updateProfile({ favorites: next });
   };
 
-  const storeImported = async (title: string, format: 'musicxml' | 'midi', fileName: string, score: Score) => {
+  const storeImported = async (title: string, format: ImportedPiece['format'], fileName: string, score: Score) => {
     const piece: ImportedPiece = {
       id: newId('imp'),
       profileId: profile.id,
@@ -153,15 +175,20 @@ export function Library() {
     setImportError(null);
     setNotice(null);
     setPendingMidi(null);
+    setPendingAudio(null);
+    if (isAudioFile(file)) {
+      setPendingAudio(file);
+      return;
+    }
     if (file.size > IMPORT_LIMITS.maxFileBytes) {
       const mb = (IMPORT_LIMITS.maxFileBytes / (1024 * 1024)).toFixed(0);
-      setImportError(`«${file.name}» è troppo grande: il limite per l’importazione è ${mb} MB.`);
+      setImportError(tr('«{0}» è troppo grande: il limite per l’importazione è {1} MB.', file.name, mb));
       return;
     }
     setBusy(true);
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const outcome = importFromBytes(file.name, bytes);
+      const outcome = await openFile(file.name, bytes);
       if (outcome.kind === 'musicxml') {
         await storeImported(outcome.title, 'musicxml', file.name, outcome.score);
       } else {
@@ -182,24 +209,22 @@ export function Library() {
   const midiHands = midiChosen.map((t) => pendingMidi?.choices[t.index]);
   let midiProblem: string | null = null;
   if (pendingMidi) {
-    if (midiChosen.length === 0) midiProblem = 'Scegli almeno una traccia da suonare.';
+    if (midiChosen.length === 0) midiProblem = tr('Scegli almeno una traccia da suonare.');
     else if (midiChosen.length > IMPORT_LIMITS.maxMidiTracks)
-      midiProblem = `Scegli al massimo ${IMPORT_LIMITS.maxMidiTracks} tracce: una per mano.`;
+      midiProblem = tr('Scegli al massimo {0} tracce: una per mano.', IMPORT_LIMITS.maxMidiTracks);
+    else if (midiHands.includes('both') && midiChosen.length > 1)
+      midiProblem = tr('«Due mani» va bene con una sola traccia: togli le altre.');
     else if (new Set(midiHands).size !== midiHands.length)
-      midiProblem = 'Hai assegnato due tracce alla stessa mano: scegline una per mano.';
+      midiProblem = tr('Hai assegnato due tracce alla stessa mano: scegline una per mano.');
   }
 
   const confirmMidi = async () => {
     if (!pendingMidi || midiProblem) return;
-    const assignment: Record<number, Hand> = {};
-    for (const track of pendingMidi.parsed.tracks) {
-      const choice = pendingMidi.choices[track.index];
-      if (choice === 'R' || choice === 'L') assignment[track.index] = choice;
-    }
     setBusy(true);
     try {
-      const score = midiToScore(pendingMidi.parsed, assignment, pendingMidi.title);
-      await storeImported(pendingMidi.title, 'midi', pendingMidi.fileName, score);
+      for (const item of chosenItems(pendingMidi.title, midiResults, midiVersions)) {
+        await storeImported(item.title, 'midi', pendingMidi.fileName, item.score);
+      }
       setPendingMidi(null);
     } catch (err) {
       setImportError(importErrorMessage(err));
@@ -224,12 +249,12 @@ export function Library() {
 
   return (
     <div className="stack">
-      <h1>Libreria</h1>
+      <h1>{tr('Libreria')}</h1>
 
       {packErrors.length > 0 && (
         <div className="banner warn" role="status">
           <p>
-            <b>Alcuni contenuti non sono stati caricati</b> perché il loro manifesto non è valido:
+            {rich('{0} perché il loro manifesto non è valido:', <b>{tr('Alcuni contenuti non sono stati caricati')}</b>)}
           </p>
           <ul>
             {packErrors.map((e) => (
@@ -240,22 +265,22 @@ export function Library() {
       )}
 
       <section className="card" aria-labelledby="lib-import">
-        <h2 id="lib-import">Importa un tuo brano</h2>
+        <h2 id="lib-import">{tr('Importa un tuo brano')}</h2>
         <p className="small muted">{SUPPORTED_FORMATS_TEXT}</p>
         <div className="row">
           <label className="btn" htmlFor="lib-file">
-            {busy ? 'Lettura in corso…' : 'Scegli un file MusicXML o MIDI'}
+            {busy ? tr('Lettura in corso…') : tr('Scegli un file: audio, MIDI o MusicXML')}
           </label>
           <input
             id="lib-file"
             ref={fileRef}
             type="file"
-            accept={ACCEPTED_EXTENSIONS}
+            accept={`${ACCEPTED_EXTENSIONS},${AUDIO_EXTENSIONS.map((e) => `.${e}`).join(',')}`}
             onChange={(e) => void onFile(e)}
             disabled={busy}
             className="visually-hidden"
           />
-          <span className="small muted">Il file resta su questo dispositivo: non viene caricato da nessuna parte.</span>
+          <span className="small muted">{tr('Il file resta su questo dispositivo: non viene caricato da nessuna parte.')}</span>
         </div>
 
         {importError && (
@@ -264,29 +289,37 @@ export function Library() {
           </div>
         )}
 
+        {pendingAudio && (
+          <AudioImport
+            key={`${pendingAudio.name}-${pendingAudio.lastModified}-${pendingAudio.size}`}
+            file={pendingAudio}
+            onClose={() => setPendingAudio(null)}
+            onAdd={async (items) => {
+              for (const item of items) await storeImported(item.title, 'audio', pendingAudio.name, item.score);
+              setPendingAudio(null);
+            }}
+          />
+        )}
+
         {pendingMidi && (
           <div className="banner info">
             <p>
-              <b>«{pendingMidi.title}» è un file MIDI.</b> Da un MIDI l’app ricava la <b>tastiera guidata</b>, non uno
-              spartito affidabile. Scegli quali tracce suonare e con quale mano (al massimo{' '}
-              {IMPORT_LIMITS.maxMidiTracks}).
+              <b>{tr('«{0}» è un file MIDI.', pendingMidi.title)}</b>{' '}
+              {rich('L’app lo trasforma in {0}. Un MIDI contiene solo le note suonate, quindi ritmo e dita sono una proposta. Scegli quali tracce suonare e con quale mano (al massimo {1}).', <b>{tr('spartito, tasti e mani')}</b>, IMPORT_LIMITS.maxMidiTracks)}
             </p>
             <table className="data">
               <thead>
                 <tr>
-                  <th scope="col">Traccia</th>
-                  <th scope="col">Note</th>
-                  <th scope="col">Estensione</th>
-                  <th scope="col">Uso</th>
+                  <th scope="col">{tr('Traccia')}</th>
+                  <th scope="col">{tr('Note')}</th>
+                  <th scope="col">{tr('Estensione')}</th>
+                  <th scope="col">{tr('Uso')}</th>
                 </tr>
               </thead>
               <tbody>
                 {pendingMidi.parsed.tracks.map((track) => (
                   <tr key={track.index}>
-                    <td>
-                      {track.name || `Traccia ${track.index + 1}`}
-                      {` · canale ${track.channel}`}
-                    </td>
+                    <td>{tr('{0} · canale {1}', track.name || tr('Traccia {0}', track.index + 1), track.channel)}</td>
                     <td>{track.notes.length}</td>
                     <td>
                       {track.notes.length > 0
@@ -296,7 +329,7 @@ export function Library() {
                     <td>
                       <select
                         className="inline"
-                        aria-label={`Uso della traccia ${track.name || track.index + 1}`}
+                        aria-label={tr('Uso della traccia {0}', track.name || track.index + 1)}
                         value={pendingMidi.choices[track.index] ?? 'none'}
                         onChange={(e) =>
                           setPendingMidi({
@@ -305,9 +338,10 @@ export function Library() {
                           })
                         }
                       >
-                        <option value="none">Non usare</option>
-                        <option value="R">Mano destra</option>
-                        <option value="L">Mano sinistra</option>
+                        <option value="none">{tr('Non usare')}</option>
+                        <option value="R">{tr('Mano destra')}</option>
+                        <option value="L">{tr('Mano sinistra')}</option>
+                        <option value="both">{tr('Due mani (le divide l’app)')}</option>
                       </select>
                     </td>
                   </tr>
@@ -315,21 +349,31 @@ export function Library() {
               </tbody>
             </table>
             {pendingMidi.parsed.percussionNotes > 0 && (
-              <p className="small">
-                Le {pendingMidi.parsed.percussionNotes} note di percussione (canale 10) vengono ignorate.
-              </p>
+              <p className="small">{tr('Le {0} note di percussione (canale 10) vengono ignorate.', pendingMidi.parsed.percussionNotes)}</p>
             )}
             <p className="small">
-              L’assegnazione delle mani è una tua scelta, non un’informazione contenuta nel file: potrai correggerla
-              anche dopo.
+              {tr('L’assegnazione delle mani è una tua scelta, non un’informazione contenuta nel file: potrai correggerla anche dopo.')}
             </p>
-            {midiProblem && <p className="small">{midiProblem}</p>}
+            {midiProblem ? (
+              <p className="small">{midiProblem}</p>
+            ) : (
+              <VersionTable
+                results={midiResults}
+                hints={{
+                  easy: tr('una nota per mano, ritmo semplice'),
+                  medium: tr('al massimo due note per mano, ritmo semplificato'),
+                  full: tr('tutte le note del file'),
+                }}
+                chosen={midiVersions}
+                onChoose={setMidiVersions}
+              />
+            )}
             <div className="row">
-              <button type="button" className="btn primary" disabled={!!midiProblem || busy} onClick={() => void confirmMidi()}>
-                Importa le tracce scelte
+              <button type="button" className="btn primary" disabled={!!midiProblem || busy || !midiResults.some((r) => r.score && midiVersions.includes(r.version))} onClick={() => void confirmMidi()}>
+                {tr('Aggiungi alla libreria')}
               </button>
               <button type="button" className="btn ghost" onClick={() => setPendingMidi(null)}>
-                Annulla
+                {tr('Annulla')}
               </button>
             </div>
           </div>
@@ -338,16 +382,16 @@ export function Library() {
         {notice && (
           <div className="banner ok" role="status">
             <p>
-              <b>Importato «{notice.title}»</b> · {notice.measures} battute ·{' '}
-              {notice.format === 'midi' ? 'MIDI: solo tastiera guidata' : 'MusicXML: spartito e tastiera'}
+              <b>{tr('Importato «{0}»', notice.title)}</b> · {plural(notice.measures, tr('battuta'), tr('battute'))} ·{' '}
+              {notice.format === 'musicxml' ? tr('spartito e tastiera') : tr('spartito trascritto, tastiera e mani')}
             </p>
             {notice.issues.length > 0 && (
               <>
-                <p className="small">Cosa abbiamo trovato nel file:</p>
+                <p className="small">{tr('Cosa abbiamo trovato nel file:')}</p>
                 <ul className="small">
                   {notice.issues.map((issue) => (
                     <li key={issue.code}>
-                      {issue.severity === 'sequence' ? <b>Da confermare prima della pratica: </b> : null}
+                      {issue.severity === 'sequence' ? <b>{tr('Da confermare prima della pratica:')} </b> : null}
                       {issue.message}
                     </li>
                   ))}
@@ -359,9 +403,7 @@ export function Library() {
                 type="button"
                 className="btn primary"
                 onClick={() => navigate({ name: 'practice', pieceId: noticePiece.id })}
-              >
-                Apri «{notice.title}»
-              </button>
+              >{tr('Apri «{0}»', notice.title)}</button>
             )}
           </div>
         )}
@@ -369,55 +411,55 @@ export function Library() {
 
       <section className="card" aria-labelledby="lib-filters">
         <h2 id="lib-filters" className="visually-hidden">
-          Cerca e filtra
+          {tr('Cerca e filtra')}
         </h2>
         <div className="filters">
           <label className="field">
-            <span>Cerca</span>
+            <span>{tr('Cerca')}</span>
             <input
               className="inline"
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Titolo, autore, abilità"
+              placeholder={tr('Titolo, autore, abilità')}
             />
           </label>
           <label className="field">
-            <span>Difficoltà</span>
+            <span>{tr('Difficoltà')}</span>
             <select
               className="inline"
               value={String(level)}
-              onChange={(e) => setLevel(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+              onChange={(e) => setLevel(e.target.value as 'all' | Band)}
             >
-              <option value="all">Tutte</option>
-              {levels.map((l) => (
-                <option key={l} value={l}>
-                  {levelLabel(l)}
+              <option value="all">{tr('Tutte')}</option>
+              {BANDS.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.label}
                 </option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>Mani</span>
+            <span>{tr('Mani')}</span>
             <select className="inline" value={hands} onChange={(e) => setHands(e.target.value as HandsFilter)}>
-              <option value="all">Tutte</option>
-              <option value="one">Una mano</option>
-              <option value="two">Due mani</option>
+              <option value="all">{tr('Tutte')}</option>
+              <option value="one">{tr('Una mano')}</option>
+              <option value="two">{tr('Due mani')}</option>
             </select>
           </label>
           <label className="field">
-            <span>Durata</span>
+            <span>{tr('Durata')}</span>
             <select className="inline" value={duration} onChange={(e) => setDuration(e.target.value as DurationFilter)}>
-              <option value="all">Tutte</option>
-              <option value="short">Fino a 30 secondi</option>
-              <option value="medium">Da 30 secondi a 1 minuto</option>
-              <option value="long">Più di 1 minuto</option>
+              <option value="all">{tr('Tutte')}</option>
+              <option value="short">{tr('Fino a 30 secondi')}</option>
+              <option value="medium">{tr('Da 30 secondi a 1 minuto')}</option>
+              <option value="long">{tr('Più di 1 minuto')}</option>
             </select>
           </label>
           <label className="field">
-            <span>Abilità</span>
+            <span>{tr('Abilità')}</span>
             <select className="inline" value={skill} onChange={(e) => setSkill(e.target.value)}>
-              <option value="all">Tutte</option>
+              <option value="all">{tr('Tutte')}</option>
               {skills.map((s) => (
                 <option key={s} value={s}>
                   {skillLabel(s)}
@@ -426,28 +468,34 @@ export function Library() {
             </select>
           </label>
           <label className="field">
-            <span>Provenienza</span>
+            <span>{tr('Provenienza')}</span>
             <select className="inline" value={origin} onChange={(e) => setOrigin(e.target.value as OriginFilter)}>
-              <option value="all">Tutti i brani</option>
-              <option value="pack">Libreria dell’app</option>
-              <option value="imported">Importati da te</option>
+              <option value="all">{tr('Tutti i brani')}</option>
+              <option value="pack">{tr('Libreria dell’app')}</option>
+              <option value="imported">{tr('Importati da te')}</option>
             </select>
           </label>
           <label className="choice">
             <input type="checkbox" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} />
-            <span>Solo preferiti</span>
+            <span>{tr('Solo preferiti')}</span>
           </label>
         </div>
-        <p className="small muted" role="status">
-          {shown.length} di {library.length} brani
-        </p>
+        <p className="small muted" role="status">{tr('{0} di {1} brani', shown.length, library.length)}</p>
       </section>
 
       {shown.length === 0 ? (
-        <p className="muted">Nessun brano corrisponde ai filtri scelti.</p>
+        <p className="muted">{tr('Nessun brano corrisponde ai filtri scelti.')}</p>
       ) : (
-        <div className="grid two">
-          {shown.map((piece) => {
+        shelves.map(({ band, pieces }) => (
+        <section key={band.id} aria-labelledby={`band-${band.id}`}>
+          <div className="band-head">
+            <h2 id={`band-${band.id}`}>
+              {band.label} <span className="small muted">({pieces.length})</span>
+            </h2>
+            <p className="small muted">{band.hint}</p>
+          </div>
+          <div className="grid two">
+          {pieces.map((piece) => {
             const eff = effective.get(piece.id);
             const fav = favorites.has(piece.id);
             const progress = pieceProgress.find((p) => p.pieceId === piece.id);
@@ -462,48 +510,57 @@ export function Library() {
                     type="button"
                     className="fav"
                     aria-pressed={fav}
-                    aria-label={fav ? `Togli «${piece.title}» dai preferiti` : `Aggiungi «${piece.title}» ai preferiti`}
+                    aria-label={tr('Preferito: {0}', piece.title)}
                     onClick={() => toggleFavorite(piece.id)}
                   >
-                    {fav ? '★ Preferito' : '☆ Preferito'}
+                    {/* Lo stato (premuto o no) lo dice aria-pressed: il nome resta lo stesso. */}
+                    <span aria-hidden="true">{fav ? '★' : '☆'}</span> {tr('Preferito')}
                   </button>
                 </div>
 
                 {piece.description && <p className="small">{piece.description}</p>}
 
                 <div className="row">
-                  <span className="chip">{levelLabel(piece.level)}</span>
-                  <span className="chip">{piece.twoHands ? 'Due mani' : 'Una mano'}</span>
-                  <span className="chip">
-                    {formatDuration(piece.durationSec)} · {piece.measures} battute
+                  <span className="level">
+                    <LevelMeter level={piece.level} />
+                    {levelLabel(piece.level)}
                   </span>
-                  {piece.format === 'midi' && <span className="chip">MIDI · solo tastiera guidata</span>}
-                  {progress && progress.attempts > 0 && <span className="chip ok">Già provato</span>}
+                  <span className="chip">{piece.twoHands ? tr('Due mani') : tr('Una mano')}</span>
+                  <span className="chip">{tr('{0} · {1} battute', formatDuration(piece.durationSec), piece.measures)}</span>
+                  {piece.format === 'midi' && <span className="chip">{tr('MIDI · spartito trascritto')}</span>}
+                  {piece.format === 'audio' && <span className="chip">{tr('Audio · spartito trascritto')}</span>}
+                  {progress && progress.attempts > 0 && <span className="chip ok">{tr('Già provato')}</span>}
                 </div>
 
+                {piece.levelReasons.length > 0 && (
+                  <p className="small muted">
+                    {piece.levelEstimated ? tr('Difficoltà stimata per: ') : tr('Impegno: ')}
+                    {piece.levelReasons.join(', ')}
+                  </p>
+                )}
                 {piece.skills.length > 0 && (
-                  <p className="small muted">Abilità: {piece.skills.map(skillLabel).join(', ')}</p>
+                  <p className="small muted">{tr('Abilità: {0}', piece.skills.map(skillLabel).join(', '))}</p>
                 )}
 
                 <p className="small">
                   {eff?.fits ? (
-                    <span className="badge ok">✓ Suonabile sul tuo strumento</span>
+                    <span className="badge ok">{tr('✓ Suonabile sul tuo strumento')}</span>
                   ) : (
-                    <span className="badge warn">! Richiede tasti fuori estensione</span>
+                    <span className="badge warn">{tr('! Richiede tasti fuori estensione')}</span>
                   )}
-                  {eff && eff.transposedBy !== 0 ? ` Versione trasposta: ${transposeLabel(eff.transposedBy)}.` : ''}
+                  {eff && eff.transposedBy !== 0 ? tr(' Versione trasposta: {0}.', transposeLabel(eff.transposedBy)) : ''}
                 </p>
 
                 <details>
-                  <summary>Fonte e licenza</summary>
+                  <summary>{tr('Fonte e licenza')}</summary>
                   <p className="small">
-                    <b>Fonte:</b> {piece.source}
+                    <b>{tr('Fonte:')}</b> {piece.source}
                   </p>
                   <p className="small">
-                    <b>Licenza:</b> {piece.license}
+                    <b>{tr('Licenza:')}</b> {piece.license}
                   </p>
                   <p className="small">
-                    <b>Arrangiamento:</b> {piece.arrangement}
+                    <b>{tr('Arrangiamento:')}</b> {piece.arrangement}
                   </p>
                   <p className="small muted">{piece.packName}</p>
                 </details>
@@ -515,42 +572,52 @@ export function Library() {
                     aria-pressed={playingId === piece.id}
                     aria-label={
                       playingId === piece.id
-                        ? `Ferma l'anteprima di «${piece.title}»`
-                        : `Anteprima di «${piece.title}»`
+                        ? tr('Ferma l\'anteprima di «{0}»', piece.title)
+                        : tr('Anteprima di «{0}»', piece.title)
                     }
                     disabled={!synth.available}
                     onClick={() => togglePreview(piece)}
                   >
-                    {playingId === piece.id ? '■ Ferma' : '▶ Anteprima'}
+                    {playingId === piece.id ? tr('■ Ferma') : tr('▶ Anteprima')}
                   </button>
                   <button
                     type="button"
                     className="btn primary"
-                    aria-label={`Apri «${piece.title}»`}
+                    aria-label={tr('Apri «{0}»', piece.title)}
                     onClick={() => navigate({ name: 'practice', pieceId: piece.id })}
                   >
-                    Apri
+                    {tr('Apri')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    aria-label={tr('Impara a pezzi «{0}»', piece.title)}
+                    onClick={() => navigate({ name: 'learn', pieceId: piece.id })}
+                  >
+                    {tr('Impara a pezzi')}
                   </button>
                   {piece.origin === 'imported' &&
                     (confirmDelete === piece.id ? (
                       <>
                         <button type="button" className="btn danger" onClick={() => void removeImported(piece)}>
-                          Conferma eliminazione
+                          {tr('Conferma eliminazione')}
                         </button>
                         <button type="button" className="btn ghost" onClick={() => setConfirmDelete(null)}>
-                          Annulla
+                          {tr('Annulla')}
                         </button>
                       </>
                     ) : (
                       <button type="button" className="btn ghost" onClick={() => setConfirmDelete(piece.id)}>
-                        Elimina
+                        {tr('Elimina')}
                       </button>
                     ))}
                 </div>
               </article>
             );
           })}
-        </div>
+          </div>
+        </section>
+        ))
       )}
     </div>
   );

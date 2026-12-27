@@ -88,7 +88,7 @@ describe('MusicXML: file non validi o non gestiti', () => {
   });
 
   it('rifiuta un file troppo grande', () => {
-    const big = '<score-partwise>' + ' '.repeat(6 * 1024 * 1024) + '</score-partwise>';
+    const big = '<score-partwise>' + ' '.repeat(11 * 1024 * 1024) + '</score-partwise>';
     expect(errorCode(() => parseMusicXml(big))).toBe('too-large');
   });
 

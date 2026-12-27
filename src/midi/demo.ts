@@ -6,6 +6,9 @@
  *   tasti neri:   W E   T Y U
  *   tasti bianchi: A S D F G H J K   → Do Re Mi Fa Sol La Si Do
  *   Z / X: ottava giù / su
+ *
+ * Le lettere mostrate sono quelle stampate sui tasti: su una tastiera tedesca la Y e la Z sono
+ * scambiate, su una francese al posto di A, W e Z ci sono Q, Z e W.
  */
 export const DEMO_KEY_OFFSETS: Record<string, number> = {
   KeyA: 0,
@@ -26,9 +29,45 @@ export const DEMO_KEY_OFFSETS: Record<string, number> = {
 export const DEMO_OCTAVE_DOWN = 'KeyZ';
 export const DEMO_OCTAVE_UP = 'KeyX';
 
-/** Lettera stampata sul tasto del computer (layout QWERTY), per l'etichetta sulla tastiera virtuale. */
+type LayoutMap = { get(code: string): string | undefined };
+let layout: LayoutMap | null = null;
+
+/**
+ * Chiede al browser quali lettere sono stampate sui tasti di questo computer: su una tastiera
+ * tedesca o francese non sono quelle del layout QWERTY. Lo sanno dire Chrome ed Edge; altrove
+ * restano le lettere QWERTY.
+ */
+export async function loadKeyboardLayout(): Promise<void> {
+  try {
+    const keyboard = (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<LayoutMap> } }).keyboard;
+    layout = (await keyboard?.getLayoutMap?.()) ?? null;
+  } catch {
+    layout = null;
+  }
+}
+
+/** Per i test: imposta le lettere come se le avesse dette il browser. */
+export function setKeyboardLayout(map: LayoutMap | null): void {
+  layout = map;
+}
+
+/** Lettera stampata sul tasto del computer, per l'etichetta sulla tastiera virtuale e per le istruzioni. */
 export function demoKeyLabel(code: string): string {
-  return code.replace('Key', '');
+  const printed = layout?.get(code);
+  return printed && /^\p{L}$/u.test(printed) ? printed.toUpperCase() : code.replace('Key', '');
+}
+
+const WHITE_CODES = Object.keys(DEMO_KEY_OFFSETS).filter((code) => [0, 2, 4, 5, 7, 9, 11, 12].includes(DEMO_KEY_OFFSETS[code]));
+const BLACK_CODES = Object.keys(DEMO_KEY_OFFSETS).filter((code) => !WHITE_CODES.includes(code));
+
+/** Le lettere da scrivere nelle istruzioni: tasti bianchi, tasti neri, ottava giù e ottava su. */
+export function demoKeyLetters(): { white: string; black: string; down: string; up: string } {
+  return {
+    white: WHITE_CODES.map(demoKeyLabel).join(' '),
+    black: BLACK_CODES.map(demoKeyLabel).join(' '),
+    down: demoKeyLabel(DEMO_OCTAVE_DOWN),
+    up: demoKeyLabel(DEMO_OCTAVE_UP),
+  };
 }
 
 /** Numero MIDI suonato da un tasto del computer, dato il Do di partenza. */

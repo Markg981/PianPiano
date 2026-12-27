@@ -1,0 +1,4 @@
+# Installati senza dipendenze: le loro servono per l'addestramento o bloccano le versioni recenti di Python.
+transkun==2.0.1
+moduleconf==0.1.4
+basic-pitch==0.4.0

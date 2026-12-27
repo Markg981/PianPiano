@@ -1,21 +1,24 @@
 import { systemClock, type Clock } from '../engine/types';
 import { parseMidiMessage, type MidiMessage } from './messages';
 
-/** Da dove arriva una nota: tastiera MIDI vera oppure tastiera virtuale/demo. */
-export type NoteSource = 'midi' | 'demo';
+/** Da dove arriva una nota: tastiera MIDI vera, microfono oppure tastiera virtuale/demo. */
+export type NoteSource = 'midi' | 'demo' | 'mic';
 
 export interface NoteEvent {
   type: 'noteOn' | 'noteOff';
   midi: number;
   velocity: number;
-  /** Canale MIDI 1–16; null per la tastiera virtuale. */
+  /** Canale MIDI 1–16; null per la tastiera virtuale e per il microfono. */
   channel: number | null;
   source: NoteSource;
   timeMs: number;
 }
 
 export interface InputSnapshot {
-  /** Tasti fisicamente abbassati (numeri MIDI in ordine crescente). Il pedale non li modifica. */
+  /**
+   * Tasti abbassati (numeri MIDI in ordine crescente). Il pedale non li modifica. Dal microfono
+   * sono le note che stanno ancora suonando: un'indicazione, non lo stato esatto dei tasti.
+   */
   held: number[];
   sustainDown: boolean;
   lastEvent: NoteEvent | null;
@@ -27,8 +30,8 @@ export interface InputSnapshot {
 }
 
 /**
- * Punto unico di ingresso delle note. Tastiera MIDI e tastiera virtuale passano di qui
- * e arrivano allo stesso motore di pratica.
+ * Punto unico di ingresso delle note. Tastiera MIDI, microfono e tastiera virtuale passano
+ * di qui e arrivano allo stesso motore di pratica.
  *
  * Regole:
  * - "tasto abbassato" significa Note On ricevuto e Note Off non ancora ricevuto;
@@ -36,7 +39,7 @@ export interface InputSnapshot {
  * - alla disconnessione lo stato dei tasti viene azzerato (`clearHeld`).
  */
 export class NoteInputHub {
-  private readonly heldBy: Record<NoteSource, Set<number>> = { midi: new Set(), demo: new Set() };
+  private readonly heldBy: Record<NoteSource, Set<number>> = { midi: new Set(), demo: new Set(), mic: new Set() };
   private sustain = false;
   private lastEvent: NoteEvent | null = null;
   private lastNoteOn: NoteEvent | null = null;
@@ -64,7 +67,7 @@ export class NoteInputHub {
   getSnapshot = (): InputSnapshot => this.snapshot;
 
   isHeld(midi: number): boolean {
-    return this.heldBy.midi.has(midi) || this.heldBy.demo.has(midi);
+    return this.heldBy.midi.has(midi) || this.heldBy.demo.has(midi) || this.heldBy.mic.has(midi);
   }
 
   /** Dati grezzi di una porta MIDI. Restituisce il messaggio riconosciuto (o null). */
@@ -107,9 +110,26 @@ export class NoteInputHub {
     this.emitNote('noteOff', midi, 0, null, 'demo', this.clock.now());
   }
 
+  /**
+   * Nota riconosciuta dal microfono. `timeMs` è l'istante dell'attacco sull'orologio dell'app:
+   * arriva con un piccolo ritardo rispetto al suono, quindi non può essere nel futuro.
+   */
+  micNoteOn(midi: number, velocity: number, timeMs?: number): void {
+    const now = this.clock.now();
+    const at = timeMs === undefined || !Number.isFinite(timeMs) ? now : Math.min(timeMs, now);
+    // Ribattuta: la nota stava ancora suonando. Per chi ascolta è un rilascio seguito da un attacco.
+    if (this.heldBy.mic.has(midi)) this.emitNote('noteOff', midi, 0, null, 'mic', at);
+    this.emitNote('noteOn', midi, Math.max(1, Math.min(127, Math.round(velocity))), null, 'mic', at);
+  }
+
+  micNoteOff(midi: number): void {
+    if (!this.heldBy.mic.has(midi)) return;
+    this.emitNote('noteOff', midi, 0, null, 'mic', this.clock.now());
+  }
+
   /** Azzera i tasti abbassati (tutti, o di una sola sorgente) e lo stato del pedale MIDI. */
   clearHeld(source?: NoteSource): void {
-    const sources: NoteSource[] = source ? [source] : ['midi', 'demo'];
+    const sources: NoteSource[] = source ? [source] : ['midi', 'demo', 'mic'];
     let dirty = false;
     for (const s of sources) {
       if (this.heldBy[s].size > 0) {
@@ -157,7 +177,7 @@ export class NoteInputHub {
   }
 
   private buildSnapshot(): InputSnapshot {
-    const held = [...new Set([...this.heldBy.midi, ...this.heldBy.demo])].sort((a, b) => a - b);
+    const held = [...new Set([...this.heldBy.midi, ...this.heldBy.demo, ...this.heldBy.mic])].sort((a, b) => a - b);
     return {
       held,
       sustainDown: this.sustain,

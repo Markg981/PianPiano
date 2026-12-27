@@ -1,5 +1,6 @@
 import type { Hand, Pitch, Score } from './model';
 import { majorTonic, mod, pitchToMidi, spellMidi, STEP_PC, STEPS } from './pitch';
+import { tr } from '../i18n';
 
 /** Numero di alterazioni in chiave per la tonalità maggiore con la tonica indicata (0–11). */
 function fifthsForMajorTonicPc(pc: number): number {
@@ -14,7 +15,7 @@ function fifthsForMajorTonicPc(pc: number): number {
  * La grafia conserva gli intervalli rispetto alla nuova tonica.
  */
 export function transposeScore(score: Score, semitones: number): Score {
-  if (!Number.isInteger(semitones)) throw new RangeError('La trasposizione deve essere un numero intero di semitoni.');
+  if (!Number.isInteger(semitones)) throw new RangeError(tr('La trasposizione deve essere un numero intero di semitoni.'));
   if (semitones === 0) return score;
 
   const oldTonic = majorTonic(score.key.fifths);
@@ -35,7 +36,7 @@ export function transposeScore(score: Score, semitones: number): Score {
     if (n.rest || n.midi === undefined || !n.pitch) return n;
     const midi = n.midi + semitones;
     if (midi < 0 || midi > 127) {
-      throw new RangeError('La trasposizione porta alcune note fuori dall\'intervallo MIDI 0–127.');
+      throw new RangeError(tr('La trasposizione porta alcune note fuori dall\'intervallo MIDI 0–127.'));
     }
     return { ...n, midi, pitch: respell(n.pitch, midi) };
   });
@@ -66,12 +67,15 @@ export function withHandAssignment(score: Score, hands: Record<number, Hand>): S
 }
 
 export function transposeLabel(semitones: number): string {
-  if (semitones === 0) return 'nessuna trasposizione';
+  if (semitones === 0) return tr('nessuna trasposizione');
   const abs = Math.abs(semitones);
-  const dir = semitones > 0 ? 'sopra' : 'sotto';
+  const up = semitones > 0;
+  // Frasi intere, una per caso: in altre lingue l'ordine delle parole cambia.
   if (abs % 12 === 0) {
     const oct = abs / 12;
-    return oct === 1 ? `un'ottava ${dir}` : `${oct} ottave ${dir}`;
+    if (oct === 1) return up ? tr("un'ottava sopra") : tr("un'ottava sotto");
+    return up ? tr('{0} ottave sopra', oct) : tr('{0} ottave sotto', oct);
   }
-  return `${abs} ${abs === 1 ? 'semitono' : 'semitoni'} ${dir}`;
+  if (abs === 1) return up ? tr('1 semitono sopra') : tr('1 semitono sotto');
+  return up ? tr('{0} semitoni sopra', abs) : tr('{0} semitoni sotto', abs);
 }

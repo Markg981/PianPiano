@@ -1,0 +1,3 @@
+# Gli script per il Raspberry devono restare con fine riga Unix.
+pi/** text eol=lf
+audio/** text eol=lf

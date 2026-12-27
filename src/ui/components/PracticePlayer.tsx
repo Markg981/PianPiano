@@ -2,25 +2,34 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import type { ReactNode } from 'react';
 import type { Suggestion } from '../../adaptive/rules';
 import { previewEvents } from '../../audio/synth';
-import { PRACTICE_CONFIG } from '../../config';
+import { MIC_CONFIG, PRACTICE_CONFIG } from '../../config';
 import { clickUnit, isAccent } from '../../engine/metronome';
 import { clampBpm, PracticeSession } from '../../engine/session';
 import { systemClock } from '../../engine/types';
 import type { AttemptResult, GuideView, PracticeMode, RetryPassage } from '../../engine/types';
-import type { HandSelection, Score } from '../../music/model';
+import { buildFrame, ledsForKey } from '../../leds/frame';
+import { fingeringPlan, handPoses } from '../../music/fingering';
+import type { HandSelection, PracticeStep, Score } from '../../music/model';
 import { scoreToMusicXml } from '../../music/musicxml/serialize';
 import { keyName, midiName, midiNameWithOctave, mod, referenceTonic } from '../../music/pitch';
-import { hasBothHands, measureAt, midiRangeOf } from '../../music/timeline';
+import { hasBothHands, measureAt, midiRangeOf, stepIndexAtOrBefore } from '../../music/timeline';
 import type { MeasureLoop } from '../../music/timeline';
 import { transposeLabel } from '../../music/transpose';
 import type { KeyLabelMode, PracticePrefs } from '../../storage/types';
 import { HANDS_LABELS, KEY_LABEL_MODES, MODE_LABELS, VIEW_LABELS } from '../labels';
 import { useApp } from '../state';
+import { newId } from '../../instruments/profile';
+import { AIDS, aidView, HINT_AFTER_MS, type AidLevel } from '../../training/aids';
+import { backingFor, measureChords, type Chord, type MelodyNote } from '../../training/harmony';
+import { chordName } from '../../training/technique';
+import { Recorder, recordingEvents } from '../../training/recorder';
 import { ResultPanel } from './ResultPanel';
 import { ScoreView } from './ScoreView';
+import { demoKeyLetters } from '../../midi/demo';
 import { useDemoKeys } from './useDemoKeys';
 import { VirtualKeyboard } from './VirtualKeyboard';
 import type { ExpectedKey } from './VirtualKeyboard';
+import { handLetter, localeInfo, tr } from '../../i18n';
 
 export interface PlayerInitial {
   mode?: PracticeMode;
@@ -29,6 +38,8 @@ export interface PlayerInitial {
   bpm?: number;
   loop?: MeasureLoop | null;
   labels?: KeyLabelMode;
+  aid?: AidLevel;
+  backing?: boolean;
 }
 
 interface Props {
@@ -45,6 +56,17 @@ interface Props {
   suggestionsFor?: (result: AttemptResult) => Suggestion[];
   onResult?: (result: AttemptResult) => void;
   footer?: ReactNode;
+  /** Accordi noti in partenza: se mancano si ricavano dalle note. */
+  chords?: Array<Chord | null>;
+  /** Tema suonato dall'app mentre tu accompagni («A tempo»). */
+  melody?: MelodyNote[];
+  /** Brano a cui legare la registrazione. */
+  pieceId?: string;
+  /**
+   * Versione per i bambini: solo avvio, ascolto, velocità e mani. Niente statistiche:
+   * il risultato arriva a `onResult` e lo festeggia chi ospita il lettore.
+   */
+  simple?: boolean;
 }
 
 const FALLBACK_PREFS: PracticePrefs = {
@@ -99,11 +121,16 @@ export function PracticePlayer({
   suggestionsFor,
   onResult,
   footer,
+  chords: givenChords,
+  melody,
+  pieceId,
+  simple,
 }: Props) {
-  const { hub, manager, synth, midi, profile, range, updateProfile } = useApp();
+  const { hub, manager, micManager, mic, micSettings, hears, synth, midi, profile, range, updateProfile, leds, ledClient, saveRecording } = useApp();
   const prefs = profile?.prefs ?? FALLBACK_PREFS;
-  const naming = profile?.naming ?? 'it';
-  const canScore = allowScore !== false && score.origin !== 'midi';
+  const naming = profile?.naming ?? localeInfo().naming;
+  const letters = demoKeyLetters();
+  const canScore = allowScore !== false && (score.origin !== 'midi' || score.notated === true);
   const twoHands = useMemo(() => hasBothHands(score), [score]);
 
   const session = useMemo(
@@ -127,10 +154,25 @@ export function PracticePlayer({
 
   const [labels, setLabels] = useState<KeyLabelMode>(initial?.labels ?? prefs.labels);
   const [showFingering, setShowFingering] = useState(prefs.showFingering);
+  const [showHands, setShowHands] = useState(prefs.showHands !== false);
   const [metronome, setMetronome] = useState(prefs.metronome);
+  const maxAid: AidLevel = canScore ? 3 : 1;
+  const [aidChoice, setAid] = useState<AidLevel>(initial?.aid ?? (persistPrefs ? prefs.aid : undefined) ?? 0);
+  const aid = (anyPitch ? 0 : Math.min(aidChoice, maxAid)) as AidLevel;
+  const aidRef = useRef(aid);
+  aidRef.current = aid;
+  const hasAids = !simple && !anyPitch && (!lockMode || initial?.aid !== undefined);
+  const [backingChoice, setBacking] = useState(initial?.backing ?? (persistPrefs ? prefs.backing : undefined) ?? false);
+  // Con il microfono e gli altoparlanti la base coprirebbe lo strumento: si può usare solo in cuffia.
+  const micOnSpeakers = mic.listening && !micSettings.headphones;
+  const backing = backingChoice && !micOnSpeakers;
+  const backingRef = useRef(backing);
+  backingRef.current = backing;
   const [wholeKeyboard, setWholeKeyboard] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [previewing, setPreviewing] = useState(false);
+  /** Passo che si sta ascoltando in «Guarda e ascolta»: tasti, mani, spartito e LED lo seguono. */
+  const [heard, setHeard] = useState<PracticeStep | null>(null);
   const [result, setResult] = useState<AttemptResult | null>(null);
   const [emptyResult, setEmptyResult] = useState(false);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -146,8 +188,10 @@ export function PracticePlayer({
 
   const running = snap.status === 'running' || snap.status === 'countin';
   const timedActive = snap.mode === 'timed' && running;
-  const showKeys = snap.view !== 'score';
-  const showScore = snap.view !== 'keys' && xml !== null;
+  const aids = aidView(aid, leds.enabled);
+  // Con pochi aiuti si legge: lo spartito c'è sempre. Senza tastiera vera i tasti servono per suonare.
+  const showKeys = snap.view !== 'score' && (aids.keyboard || !hears);
+  const showScore = (snap.view !== 'keys' || aid >= 2) && xml !== null;
 
   const savePrefs = (patch: Partial<PracticePrefs>, always = false) => {
     if (!profile || (!persistPrefs && !always)) return;
@@ -171,13 +215,31 @@ export function PracticePlayer({
   const demoBase = useDemoKeys(hub, Math.floor(handRange.low / 12) * 12, display.low, display.high);
 
   // ---- cosa evidenziare: un'unica fonte (lo step della sessione) ------------
+  // Con le mani cambiate o un loop la sessione rifà i passi: la diteggiatura si ricalcola solo allora.
+  const steps = session.getSteps();
+  const plan = useMemo(() => fingeringPlan(steps), [steps]);
+  const shownStep = previewing ? heard : snap.status === 'finished' ? null : snap.step;
   const expected = useMemo(() => {
     const map = new Map<number, ExpectedKey>();
-    const step = snap.step;
-    if (!step || step.isRest || snap.status === 'finished') return map;
-    for (const m of step.midis) map.set(m, { hand: step.hands[m] ?? null, finger: step.fingerings[m] });
+    if (!shownStep || shownStep.isRest) return map;
+    const fingers = plan.get(shownStep.id) ?? {};
+    for (const m of shownStep.midis) map.set(m, { hand: shownStep.hands[m] ?? null, finger: fingers[m] });
     return map;
-  }, [snap.step, snap.status]);
+  }, [shownStep, plan]);
+  // Pochi aiuti: il tasto si colora solo se ci si ferma.
+  const [stuckAt, setStuckAt] = useState<string | null>(null);
+  const waitingOn = running && snap.mode === 'wait' && snap.step ? `${snap.passes}:${snap.step.id}` : null;
+  useEffect(() => {
+    if (!aids.hintWhenStuck || waitingOn === null) return;
+    const id = window.setTimeout(() => setStuckAt(waitingOn), HINT_AFTER_MS);
+    return () => window.clearTimeout(id);
+  }, [aids.hintWhenStuck, waitingOn]);
+  const lit = previewing || aids.highlight || (waitingOn !== null && stuckAt === waitingOn);
+  const visibleKeys = useMemo(() => (lit ? expected : new Map<number, ExpectedKey>()), [lit, expected]);
+  const poses = useMemo(
+    () => (showHands && !anyPitch && (aids.hands || previewing) ? handPoses(steps, shownStep?.index ?? snap.step?.index ?? 0, plan) : undefined),
+    [showHands, anyPitch, aids.hands, previewing, steps, shownStep, snap.step, plan],
+  );
   // Accordo incompleto: passata la finestra di tolleranza le note già premute non valgono più,
   // quindi il segno ✓ sui tasti sparisce e il messaggio invita a premerle insieme.
   const partialSeq = snap.mode === 'wait' && snap.registered.length > 0 ? (snap.feedback?.seq ?? 0) : null;
@@ -188,35 +250,85 @@ export function PracticePlayer({
     return () => window.clearTimeout(id);
   }, [partialSeq]);
   const chordStale = partialSeq !== null && staleSeq === partialSeq;
-  const done = snap.mode === 'wait' && !chordStale ? snap.registered : undefined;
+  const done = snap.mode === 'wait' && !chordStale && !previewing ? snap.registered : undefined;
   const next = useMemo(() => {
-    if (snap.mode !== 'timed' || !snap.nextStep || snap.status === 'finished') return undefined;
+    if (previewing || !aids.highlight || snap.mode !== 'timed' || !snap.nextStep || snap.status === 'finished') return undefined;
     return snap.nextStep.midis.filter((m) => !expected.has(m));
-  }, [snap.mode, snap.nextStep, snap.status, expected]);
-  const cursorBeat = snap.step?.onset ?? snap.positionBeat;
-  const hasFingering = useMemo(
-    () => session.getSteps().some((s) => Object.keys(s.fingerings).length > 0),
-    // gli step cambiano quando cambiano mani o intervallo
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [session, snap.hands, snap.loop],
-  );
+  }, [previewing, aids.highlight, snap.mode, snap.nextStep, snap.status, expected]);
+  const cursorBeat = (previewing ? heard?.onset : undefined) ?? snap.step?.onset ?? snap.positionBeat;
+  const hasFingering = !anyPitch && plan.size > 0;
+  const proposedFingering = useMemo(() => steps.some((s) => s.midis.some((m) => s.fingerings[m] === undefined)), [steps]);
 
   const effectiveLabels: KeyLabelMode = labels === 'degrees' && !score.key.reliable ? 'names' : labels;
   const refTonic = useMemo(() => referenceTonic(score.key, pieceRange.low), [score, pieceRange]);
 
+  // ---- registrazione: ogni tentativo si può riascoltare ---------------------
+  const [recorder] = useState(() => new Recorder());
+  const [take, setTake] = useState<ReturnType<Recorder['take']> | null>(null);
+  const [takeState, setTakeState] = useState<'idle' | 'playing' | 'saved'>('idle');
+  useEffect(() => {
+    // In «Aspetta che suoni» la prima nota può precedere l'avvio: si riparte da pronti.
+    if (snap.status !== 'ready') return;
+    recorder.start();
+    setTake(null);
+    setTakeState('idle');
+  }, [snap.status, recorder]);
+
+  // ---- accordi --------------------------------------------------------------
+  const wantsChords = givenChords !== undefined || (backing && snap.mode === 'timed');
+  const chords = useMemo(() => givenChords ?? (wantsChords ? measureChords(score) : null), [givenChords, wantsChords, score]);
+  const band = useMemo(() => {
+    if (!backing || !chords || snap.mode !== 'timed') return [];
+    const events: Array<{ beat: number; sound: Parameters<typeof synth.backing>[0]; midis?: number[]; length?: number }> = [];
+    score.measures.forEach((m) => events.push(...backingFor(score, chords, m.index)));
+    for (const n of melody ?? []) events.push({ beat: n.beat, sound: 'melody', midis: [n.midi], length: n.length * 0.95 });
+    return events.sort((a, b) => a.beat - b.beat);
+  }, [backing, chords, score, melody, snap.mode, synth]);
+  const bandRef = useRef(band);
+  bandRef.current = band;
+
   // ---- ingresso note e connessione -----------------------------------------
   useEffect(() => {
     const offNote = hub.onNote((e) => {
+      recorder.add(e);
       if (e.type === 'noteOn') session.handleNoteOn(e.midi, e.timeMs, e.source);
+      else session.handleNoteOff(e.midi, e.timeMs, e.source);
     });
     const offConnection = manager.onConnectionChange((e) => {
+      if (e === 'disconnected') session.handleDisconnect();
+    });
+    const offMic = micManager.onConnectionChange((e) => {
       if (e === 'disconnected') session.handleDisconnect();
     });
     return () => {
       offNote();
       offConnection();
+      offMic();
     };
-  }, [hub, manager, session]);
+  }, [hub, manager, micManager, session, recorder]);
+
+  // ---- microfono: le note arrivano con un attimo di ritardo, e conviene dirgli che cosa aspettarsi ----
+  useEffect(() => session.setInputLag(mic.listening ? MIC_CONFIG.inputLagMs : 0), [session, mic.listening]);
+  useEffect(() => {
+    if (!mic.listening) return;
+    let told: string | null = null;
+    const tell = () => {
+      const expected = session.expectedNotes();
+      const key = expected ? `${expected.any ? 'q' : ''}${expected.chords.map((c) => c.join(',')).join('|')}` : '';
+      if (key === told) return;
+      told = key;
+      micManager.setExpected(expected);
+    };
+    tell();
+    const off = session.subscribe(tell);
+    // In «A tempo» le note attese cambiano con il passare del tempo, non solo quando si suona.
+    const timer = window.setInterval(tell, 50);
+    return () => {
+      off();
+      window.clearInterval(timer);
+      micManager.setExpected(null);
+    };
+  }, [mic.listening, session, micManager]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -249,6 +361,9 @@ export function PracticePlayer({
     let raf = 0;
     let lastK: number | null = null;
     let lastPos = Number.NEGATIVE_INFINITY;
+    // Base: `turned` conta i battiti dei giri già fatti, `queued` fin dove è già in coda.
+    let turned = 0;
+    let queued: number | null = null;
     const frame = () => {
       session.tick();
       const s = session.getSnapshot();
@@ -258,7 +373,10 @@ export function PracticePlayer({
       const unit = clickUnit(measureAt(score, r.start).timeSig);
       const pos = session.livePositionBeat();
       const beatMs = 60000 / s.bpm;
-      if (lastK !== null && pos < lastPos - 0.5) lastK -= Math.round(span / unit);
+      if (lastK !== null && pos < lastPos - 0.5) {
+        lastK -= Math.round(span / unit);
+        turned += span;
+      }
       lastPos = pos;
       const ahead = pos + CLICK_LOOKAHEAD_MS / beatMs;
       let k = lastK === null ? Math.ceil((pos - r.start) / unit - CLICK_LATE_TOLERANCE_MS / beatMs / unit) : lastK + 1;
@@ -271,16 +389,33 @@ export function PracticePlayer({
           musical = r.start + mod(g - r.start, span);
         }
         const ctxNow = synth.currentTime();
-        if (metronomeRef.current && ctxNow !== null) {
+        if ((metronomeRef.current || (backingRef.current && g < r.start - 1e-6)) && ctxNow !== null) {
           synth.click(ctxNow + Math.max(0, ((g - pos) * beatMs) / 1000), isAccent(score, musical));
         }
         lastK = k;
         k += 1;
       }
+      const until = turned + ahead;
+      const since: number = queued ?? turned + pos - 0.05;
+      const ctxNow = synth.currentTime();
+      if (backingRef.current && ctxNow !== null) {
+        for (const e of bandRef.current) {
+          if (e.beat < r.start - 1e-6 || e.beat >= r.end - 1e-6) continue;
+          for (const lap of s.loop === null ? [turned] : [turned, turned + span]) {
+            const at = e.beat + lap;
+            if (at <= since || at > until) continue;
+            synth.backing(e.sound, ctxNow + Math.max(0, ((at - turned - pos) * beatMs) / 1000), e.midis, ((e.length ?? 0.2) * beatMs) / 1000);
+          }
+        }
+      }
+      queued = until;
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      synth.stopBacking();
+    };
   }, [timedActive, session, score, synth]);
 
   // ---- tasto sbagliato: segnale breve ---------------------------------------
@@ -293,13 +428,54 @@ export function PracticePlayer({
     return () => window.clearTimeout(t);
   }, [feedbackSeq, session]);
 
+  // ---- «Guarda e ascolta»: il passo mostrato segue l'audio -------------------
+  useEffect(() => {
+    if (!previewing) {
+      setHeard(null);
+      return;
+    }
+    let raf = 0;
+    const frame = () => {
+      const f = followRef.current;
+      if (f) {
+        const beat = (f.from + (performance.now() - f.t0) / 1000) / f.secPerBeat;
+        const now = beat * f.secPerBeat < f.to ? stepIndexAtOrBefore(steps, beat) : -1;
+        const step = steps[now] ?? null;
+        setHeard(step && step.onset * f.secPerBeat >= f.from - 1e-6 ? step : null);
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [previewing, steps]);
+
+  // ---- striscia LED: stessa scena della tastiera a schermo ------------------
+  const ledKey = useRef<{ step: string; midis: number[] }>({ step: '', midis: [] });
+  useEffect(() => {
+    if (!leds.enabled) return;
+    if (anyPitch || (!aids.leds && !previewing)) return ledClient.clear();
+    const following = shownStep ? steps.slice(shownStep.index + 1).find((s) => !s.isRest) : undefined;
+    const upcoming = new Map<number, ExpectedKey>(following?.midis.map((m) => [m, { hand: following.hands[m] ?? null }]));
+    const frame = buildFrame({ expected, next: upcoming, done, wrong: flash }, range, leds);
+    const stepId = shownStep ? `${snap.passes}:${shownStep.id}` : '';
+    const midis = [...expected.keys()];
+    const repeated = stepId !== ledKey.current.step ? midis.filter((m) => ledKey.current.midis.includes(m)) : [];
+    ledKey.current = { step: stepId, midis };
+    ledClient.show(frame, repeated.flatMap((m) => ledsForKey(m, range, leds)));
+  }, [leds, ledClient, anyPitch, aids.leds, previewing, shownStep, steps, expected, done, flash, range, snap.passes]);
+  useEffect(() => () => ledClient.clear(), [ledClient, leds.enabled]);
+  const strip = useSyncExternalStore(ledClient.subscribe, ledClient.getState);
+
   // ---- fine del tentativo ---------------------------------------------------
   const finishedRef = useRef(false);
   useEffect(() => {
     if (snap.status === 'finished') {
       if (finishedRef.current) return;
       finishedRef.current = true;
-      const r = session.result();
+      const base = session.result();
+      const r = base && !anyPitch ? { ...base, aid: aidRef.current } : base;
+      const played = recorder.take(performance.now());
+      setTake(played.notes.length ? played : null);
       setResult(r);
       setEmptyResult(r === null);
       if (r) {
@@ -312,7 +488,7 @@ export function PracticePlayer({
       setEmptyResult(false);
       setSuggestions([]);
     }
-  }, [snap.status, session]);
+  }, [snap.status, session, anyPitch, recorder]);
 
   // ---- azioni ---------------------------------------------------------------
   const changeView = (view: GuideView) => {
@@ -321,13 +497,34 @@ export function PracticePlayer({
     savePrefs({ view });
   };
 
+  const changeAid = (level: AidLevel) => {
+    setAid(level);
+    savePrefs({ aid: level });
+  };
+
+  const replayTake = () => {
+    if (!take) return;
+    if (takeState === 'playing') return synth.stopPreview();
+    const back = takeState;
+    if (synth.playNotes(recordingEvents(take), () => setTakeState((s) => (s === 'playing' ? back : s)))) setTakeState('playing');
+  };
+  const saveTake = () => {
+    if (!take || !profile) return;
+    synth.stopPreview();
+    setTakeState('saved');
+    void saveRecording({ id: newId('rec'), profileId: profile.id, pieceId: pieceId ?? null, title, at: Date.now(), ...take });
+  };
+
   const toTop = () => rootRef.current?.scrollIntoView({ block: 'start' });
 
   const start = () => {
     synth.ensure();
+    // Le note provate prima di partire non fanno parte dell'esecuzione.
+    if (snap.status === 'ready') recorder.start();
     session.start();
   };
 
+  const followRef = useRef<{ from: number; to: number; secPerBeat: number; t0: number } | null>(null);
   const listen = () => {
     if (previewing) {
       synth.stopPreview();
@@ -345,13 +542,16 @@ export function PracticePlayer({
       .filter((e) => e.startSec >= from - 1e-6 && e.startSec < to - 1e-6)
       .map((e) => ({ ...e, startSec: e.startSec - from }));
     if (events.length === 0) return;
-    setPreviewing(synth.playNotes(events, () => setPreviewing(false)));
+    const started = synth.playNotes(events, () => setPreviewing(false));
+    setPreviewing(started);
+    if (started) followRef.current = { from, to, secPerBeat, t0: performance.now() + 80 };
   };
 
   const applyAction = (action: Suggestion['action']) => {
     if (action.mode && !lockMode) session.setMode(action.mode);
     if (action.hands && twoHands) session.setHands(action.hands);
     if (action.view) changeView(action.view);
+    if (action.aid !== undefined) changeAid(action.aid);
     if (action.loop !== undefined) session.setLoop(action.loop);
     if (action.bpm !== undefined) session.setBpm(action.bpm);
     session.restart();
@@ -369,39 +569,41 @@ export function PracticePlayer({
   const measures = score.measures;
   const lastNumber = measures[measures.length - 1]?.number ?? 1;
   let statusText: string;
-  if (snap.status === 'ready') statusText = `Pronto · battuta ${snap.measureNumber} di ${lastNumber}`;
-  else if (snap.status === 'countin') statusText = 'Conteggio iniziale…';
-  else if (snap.status === 'paused') statusText = `In pausa alla battuta ${snap.measureNumber}`;
-  else if (snap.status === 'finished') statusText = 'Tentativo concluso';
-  else statusText = `Battuta ${snap.measureNumber} di ${lastNumber}`;
+  if (snap.status === 'ready') statusText = tr('Pronto · battuta {0} di {1}', snap.measureNumber, lastNumber);
+  else if (snap.status === 'countin') statusText = tr('Conteggio iniziale…');
+  else if (snap.status === 'paused') statusText = tr('In pausa alla battuta {0}', snap.measureNumber);
+  else if (snap.status === 'finished') statusText = tr('Tentativo concluso');
+  else statusText = tr('Battuta {0} di {1}', snap.measureNumber, lastNumber);
   if (snap.loop && snap.status !== 'finished') {
     const a = measures[snap.loop.start]?.number ?? snap.loop.start + 1;
     const b = measures[snap.loop.end]?.number ?? snap.loop.end + 1;
-    statusText += ` · loop ${a}–${b}${snap.passes > 0 ? ` (ripetizione ${snap.passes + 1})` : ''}`;
+    statusText += tr(' · loop {0}–{1}{2}', a, b, snap.passes > 0 ? tr(' (ripetizione {0})', snap.passes + 1) : '');
   }
 
   let todo = '';
-  if (snap.status !== 'finished' && snap.step) {
-    if (snap.step.isRest) todo = 'Pausa: aspetta, non serve premere nulla';
-    else if (anyPitch) todo = 'Premi un tasto qualsiasi sul battito';
-    else if (!showKeys) todo = 'Leggi la nota sullo spartito e suonala';
-    else if (effectiveLabels === 'off') todo = 'Da suonare: i tasti evidenziati';
-    else todo = `Da suonare: ${snap.step.midis.map((m) => midiNameWithOctave(m, naming)).join(' · ')}`;
+  if (previewing) {
+    todo = heard && !heard.isRest ? tr('Ascolta: {0}', heard.midis.map((m) => midiNameWithOctave(m, naming)).join(' · ')) : tr('Ascolta');
+  } else if (snap.status !== 'finished' && snap.step) {
+    if (snap.step.isRest) todo = tr('Pausa: aspetta, non serve premere nulla');
+    else if (anyPitch) todo = tr('Premi un tasto qualsiasi sul battito');
+    else if (!showKeys || !lit) todo = tr('Leggi la nota sullo spartito e suonala');
+    else if (effectiveLabels === 'off') todo = tr('Da suonare: i tasti evidenziati');
+    else todo = tr('Da suonare: {0}', snap.step.midis.map((m) => midiNameWithOctave(m, naming)).join(' · '));
   }
 
   let feedbackText = '';
   let feedbackClass = '';
   const fb = snap.feedback;
   if (fb && snap.status !== 'ready' && snap.status !== 'finished') {
-    const played = fb.midi !== undefined ? midiName(fb.midi, naming) : 'un altro tasto';
+    const played = fb.midi !== undefined ? midiName(fb.midi, naming) : tr('un altro tasto');
     if (snap.mode === 'wait') {
       if (fb.kind === 'wrong') {
         const wanted =
           snap.step && !snap.step.isRest ? snap.step.midis.map((m) => midiName(m, naming)).join(' + ') : '';
         feedbackText =
-          showKeys && effectiveLabels !== 'off' && wanted
-            ? `Hai suonato ${played}: qui serve ${wanted}. Nessun problema, riprova.`
-            : `Hai suonato ${played}: non è la nota scritta. Riprova con calma.`;
+          showKeys && lit && effectiveLabels !== 'off' && wanted
+            ? tr('Hai suonato {0}: qui serve {1}. Nessun problema, riprova.', played, wanted)
+            : tr('Hai suonato {0}: non è la nota scritta. Riprova con calma.', played);
         feedbackClass = 'bad';
       } else if (fb.kind === 'ok') {
         const step = snap.step;
@@ -410,31 +612,31 @@ export function PracticePlayer({
             ? step.midis.filter((m) => !snap.registered.includes(m))
             : [];
         if (missing.length === 0) {
-          feedbackText = '✓ Giusto';
+          feedbackText = tr('✓ Giusto');
           feedbackClass = 'good';
         } else if (chordStale) {
           // Le note giuste ma separate non completano l'accordo: nessun errore, solo un'indicazione.
-          feedbackText = 'Accordo: premi i tasti insieme, nello stesso momento.';
-        } else if (showKeys && effectiveLabels !== 'off') {
-          feedbackText = `Accordo: manca ancora ${missing.map((m) => midiName(m, naming)).join(' + ')}.`;
+          feedbackText = tr('Accordo: premi i tasti insieme, nello stesso momento.');
+        } else if (showKeys && lit && effectiveLabels !== 'off') {
+          feedbackText = tr('Accordo: manca ancora {0}.', missing.map((m) => midiName(m, naming)).join(' + '));
         } else {
-          feedbackText = 'Accordo: manca ancora qualche nota.';
+          feedbackText = tr('Accordo: manca ancora qualche nota.');
         }
       }
     } else if (fb.kind === 'ok') {
-      feedbackText = '✓ A tempo';
+      feedbackText = tr('✓ A tempo');
       feedbackClass = 'good';
     } else if (fb.kind === 'early') {
-      feedbackText = 'In anticipo: aspetta il clic';
+      feedbackText = tr('In anticipo: aspetta il clic');
       feedbackClass = 'bad';
     } else if (fb.kind === 'late') {
-      feedbackText = 'In ritardo: anticipa un poco';
+      feedbackText = tr('In ritardo: anticipa un poco');
       feedbackClass = 'bad';
     } else if (fb.kind === 'miss') {
-      feedbackText = 'Nota mancata: il cursore prosegue, riprendi dalla prossima';
+      feedbackText = tr('Nota mancata: il cursore prosegue, riprendi dalla prossima');
       feedbackClass = 'bad';
     } else {
-      feedbackText = anyPitch ? 'Tocco in più' : `Nota in più o diversa (${played})`;
+      feedbackText = anyPitch ? tr('Tocco in più') : tr('Nota in più o diversa ({0})', played);
       feedbackClass = 'bad';
     }
   }
@@ -456,22 +658,29 @@ export function PracticePlayer({
     <section
       ref={rootRef}
       className={`player${snap.view === 'score' ? ' score-only' : ''}`}
-      aria-label={`Pratica: ${title}`}
+      aria-label={tr('Pratica: {0}', title)}
     >
       <div className="player-bar">
         <span className="player-status" role="status">
           {statusText}
         </span>
-        {!midi.connected && <span className="chip warn">Modalità demo</span>}
-        {score.transposedBy !== 0 && <span className="chip">Versione trasposta: {transposeLabel(score.transposedBy)}</span>}
+        {!hears && <span className="chip warn">{tr('Modalità demo')}</span>}
+        {score.transposedBy !== 0 && <span className="chip">{tr('Versione trasposta: {0}', transposeLabel(score.transposedBy))}</span>}
       </div>
 
       {snap.pauseReason === 'disconnected' && (
         <div className="banner warn" role="alert">
-          <p>
-            <strong>Tastiera scollegata: pratica in pausa.</strong> La posizione è conservata (battuta{' '}
-            {snap.measureNumber}). Ricollega la tastiera e premi «Riprendi», oppure continua con la tastiera virtuale.
-          </p>
+          {micSettings.enabled && !midi.connected ? (
+            <p>
+              <strong>{tr('Microfono scollegato: pratica in pausa.')}</strong>{' '}
+              {tr('La posizione è conservata (battuta {0}). Riaccendi il microfono dalla schermata «Tastiera» e premi «Riprendi», oppure continua con la tastiera virtuale.', snap.measureNumber)}
+            </p>
+          ) : (
+            <p>
+              <strong>{tr('Tastiera scollegata: pratica in pausa.')}</strong>{' '}
+              {tr('La posizione è conservata (battuta {0}). Ricollega la tastiera e premi «Riprendi», oppure continua con la tastiera virtuale.', snap.measureNumber)}
+            </p>
+          )}
         </div>
       )}
 
@@ -479,17 +688,17 @@ export function PracticePlayer({
         <div className="group">
           {snap.status === 'ready' && (
             <button type="button" className="btn primary" onClick={start}>
-              Avvia
+              {tr('Avvia')}
             </button>
           )}
           {running && (
             <button type="button" className="btn primary" onClick={() => session.pause('user')}>
-              Pausa
+              {tr('Pausa')}
             </button>
           )}
           {snap.status === 'paused' && (
             <button type="button" className="btn primary" onClick={start}>
-              Riprendi
+              {tr('Riprendi')}
             </button>
           )}
           {(snap.status === 'paused' || snap.status === 'finished') && (
@@ -498,26 +707,31 @@ export function PracticePlayer({
               className={snap.status === 'finished' ? 'btn primary' : 'btn'}
               onClick={() => session.restart()}
             >
-              Ricomincia
+              {tr('Ricomincia')}
             </button>
           )}
-          {(running || snap.status === 'paused') && (
+          {!simple && (running || snap.status === 'paused') && (
             <button type="button" className="btn" onClick={() => session.finish()}>
-              Termina
+              {tr('Termina')}
             </button>
           )}
           {!running && synth.available && (
             <button type="button" className="btn" onClick={listen} aria-pressed={previewing}>
-              {previewing ? 'Ferma ascolto' : 'Ascolta'}
+              {previewing ? tr('Ferma') : tr('Guarda e ascolta')}
+            </button>
+          )}
+          {simple && canScore && snap.view === 'score' && (
+            <button type="button" className="btn" onClick={() => changeView('both')}>
+              {tr('Aiuto: mostrami i tasti')}
             </button>
           )}
         </div>
 
-        {!lockMode && (
+        {!lockMode && !simple && (
           <div className="group">
-            <span className="small muted">Modalità</span>
+            <span className="small muted">{tr('Modalità')}</span>
             <Seg<PracticeMode>
-              label="Modalità di pratica"
+              label={tr('Modalità di pratica')}
               value={snap.mode}
               options={[
                 { value: 'wait', label: MODE_LABELS.wait },
@@ -528,11 +742,11 @@ export function PracticePlayer({
           </div>
         )}
 
-        <div className="group">
-          <span className="small muted">Guida</span>
+        <div className="group" hidden={simple}>
+          <span className="small muted">{tr('Guida')}</span>
           {canScore ? (
             <Seg<GuideView>
-              label="Guida mostrata"
+              label={tr('Guida mostrata')}
               value={snap.view}
               options={[
                 { value: 'keys', label: VIEW_LABELS.keys },
@@ -544,16 +758,15 @@ export function PracticePlayer({
           ) : (
             <span className="small">
               {VIEW_LABELS.keys}
-              {score.origin === 'midi' ? ' (per i file MIDI è disponibile solo la guida sui tasti)' : ''}
             </span>
           )}
         </div>
 
         {twoHands && (
           <div className="group">
-            <span className="small muted">Mani</span>
+            <span className="small muted">{tr('Mani')}</span>
             <Seg<HandSelection>
-              label="Mani da esercitare"
+              label={tr('Mani da esercitare')}
               value={snap.hands}
               options={[
                 { value: 'R', label: HANDS_LABELS.R },
@@ -565,39 +778,65 @@ export function PracticePlayer({
           </div>
         )}
 
-        <div className="group" role="group" aria-label="Tempo">
+        {hasAids && (
+          <div className="group">
+            <span className="small muted">{tr('Aiuti')}</span>
+            <Seg
+              label={tr('Quanti aiuti mostrare')}
+              value={String(aid)}
+              options={AIDS.filter((a) => a.level <= maxAid).map((a) => ({ value: String(a.level), label: a.label }))}
+              onChange={(v) => changeAid(Number(v) as AidLevel)}
+            />
+          </div>
+        )}
+
+        <div className="group" role="group" aria-label={tr('Tempo')}>
           <button
             type="button"
             className="btn small"
-            aria-label="Più lento"
+            aria-label={tr('Più lento')}
             onClick={() => session.setBpm(clampBpm(snap.bpm - PRACTICE_CONFIG.bpmStep))}
           >
             −
           </button>
-          <span className="tempo">{snap.bpm} BPM</span>
+          <span className="tempo">{tr('{0} BPM', snap.bpm)}</span>
           <button
             type="button"
             className="btn small"
-            aria-label="Più veloce"
+            aria-label={tr('Più veloce')}
             onClick={() => session.setBpm(clampBpm(snap.bpm + PRACTICE_CONFIG.bpmStep))}
           >
             +
           </button>
-          {snap.bpm !== clampBpm(score.tempoBpm) && (
-            <button type="button" className="btn small ghost" onClick={() => session.setBpm(score.tempoBpm)}>
-              Tempo originale ({score.tempoBpm})
-            </button>
+          {snap.mode === 'timed' && !anyPitch && !simple && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={backing}
+                disabled={micOnSpeakers}
+                onChange={(e) => {
+                  setBacking(e.target.checked);
+                  savePrefs({ backing: e.target.checked });
+                }}
+              />
+              {tr('Base musicale')}
+              {micOnSpeakers ? tr(' (con il microfono serve la cuffia)') : ''}
+            </label>
+          )}
+          {!simple && snap.bpm !== clampBpm(score.tempoBpm) && (
+            <button type="button" className="btn small ghost" onClick={() => session.setBpm(score.tempoBpm)}>{tr('Tempo originale ({0})', score.tempoBpm)}</button>
           )}
         </div>
       </div>
 
-      <p className="small muted">
+      <p className="small muted" hidden={simple}>
         {snap.mode === 'wait'
           ? snap.status === 'ready'
-            ? 'Il cursore avanza solo quando suoni i tasti giusti: puoi anche iniziare suonando la prima nota. Il ritmo qui non viene valutato e le pause non richiedono nulla.'
-            : 'Il cursore avanza solo quando suoni i tasti giusti. Il ritmo qui non viene valutato e le pause non richiedono nulla.'
-          : `Il cursore segue il metronomo e non si ferma per gli errori. Misuriamo note giuste, mancate, in più e attacchi in anticipo o in ritardo (tolleranza ±${PRACTICE_CONFIG.onTimeToleranceMs} ms).`}
-        {anyPitch ? ' In questo esercizio va bene qualsiasi tasto: conta solo il momento in cui lo premi.' : ''}
+            ? tr('Il cursore avanza solo quando suoni i tasti giusti: puoi anche iniziare suonando la prima nota. Il ritmo qui non viene valutato e le pause non richiedono nulla.')
+            : tr('Il cursore avanza solo quando suoni i tasti giusti. Il ritmo qui non viene valutato e le pause non richiedono nulla.')
+          : tr('Il cursore segue il metronomo e non si ferma per gli errori. Misuriamo note giuste, mancate, in più e attacchi in anticipo o in ritardo (tolleranza ±{0} ms).', PRACTICE_CONFIG.onTimeToleranceMs)}
+        {anyPitch ? tr(' In questo esercizio va bene qualsiasi tasto: conta solo il momento in cui lo premi.') : ''}
+        {mic.listening && snap.mode === 'timed' ? tr(' Con il microfono le note compaiono un attimo dopo: il giudizio sul tempo guarda a quando le hai suonate davvero.') : ''}
       </p>
 
       <div className="stage">
@@ -608,106 +847,127 @@ export function PracticePlayer({
         )}
 
         {showScore && xml !== null && (
-          <ScoreView xml={xml} beat={cursorBeat} showFingering={showFingering} zoom={zoom} />
+          <ScoreView xml={xml} beat={cursorBeat} showFingering={showFingering} zoom={zoom} legend={!simple} />
         )}
 
+        {chords && snap.status !== 'finished' && (
+          <p className="chord-now" aria-label={tr('Accordo della battuta')}>
+            {[snap.measureIndex, snap.measureIndex + 1].map((i, k) => {
+              const c = chords[i];
+              return c ? (
+                <span key={k} className={k ? 'next' : undefined}>
+                  {k ? tr('poi {0}', chordName(c.root, c.minor, naming, score.key.fifths < 0)) : chordName(c.root, c.minor, naming, score.key.fifths < 0)}
+                </span>
+              ) : null;
+            })}
+          </p>
+        )}
         <div className="todo">{todo}</div>
         <div className={`feedback ${feedbackClass}`} aria-live="polite">
           {feedbackText}
         </div>
+
+        {leds.enabled && strip.status === 'error' && (
+          <p className="small muted">{tr('La striscia LED non è collegata: puoi continuare con la guida sullo schermo.')}</p>
+        )}
 
         {showKeys && (
           <VirtualKeyboard
             low={display.low}
             high={display.high}
             range={range}
-            expected={expected}
+            expected={visibleKeys}
             done={done}
             next={next}
             held={input.held}
             wrong={flash}
-            labels={effectiveLabels}
+            labels={aid === 3 && !previewing ? 'off' : effectiveLabels}
             naming={naming}
             keyInfo={score.key}
             refTonic={refTonic}
-            showFingering={showFingering}
-            demoBase={midi.connected ? null : demoBase}
+            showFingering={showFingering && !poses}
+            demoBase={hears ? null : demoBase}
+            poses={poses}
+            strip={leds.enabled && leds.preview ? { frame: strip.frame, settings: leds } : undefined}
             onDown={(m) => hub.demoNoteOn(m)}
             onUp={(m) => hub.demoNoteOff(m)}
-            ariaLabel="Tastiera virtuale: i tasti segnati sono quelli da suonare"
+            ariaLabel={tr('Tastiera virtuale: i tasti segnati sono quelli da suonare')}
           />
         )}
       </div>
 
-      {showKeys && (
-        <ul className="legend" aria-label="Legenda dei segni sui tasti">
+      {hasAids && aid > 0 && <p className="small muted">{AIDS[aid].hint}</p>}
+
+      {simple && (
+        <p className="small muted">
+          {anyPitch
+            ? tr('Va bene qualsiasi tasto: conta solo premerlo a tempo con il clic.')
+            : snap.mode === 'wait'
+              ? tr('Suona il tasto segnato: il cursore ti aspetta.')
+              : tr('Segui il clic del metronomo: il cursore non si ferma.')}
+          {hears ? '' : tr(' Senza tastiera puoi toccare i tasti sullo schermo.')}
+        </p>
+      )}
+      {!simple && showKeys && lit && (
+        <ul className="legend" aria-label={tr('Legenda dei segni sui tasti')}>
           <li>
-            <span className="lg rh">D</span> da suonare, mano destra
+            <span className="lg rh">{handLetter('R')}</span> {tr('da suonare, mano destra')}
           </li>
           <li>
-            <span className="lg lh">S</span> da suonare, mano sinistra
+            <span className="lg lh">{handLetter('L')}</span> {tr('da suonare, mano sinistra')}
           </li>
           {snap.mode === 'wait' && (
             <li>
-              <span className="lg done">✓</span> nota dell'accordo già suonata
+              <span className="lg done">✓</span> {tr('nota dell\'accordo già suonata')}
             </li>
           )}
           {snap.mode === 'timed' && (
             <li>
-              <span className="lg next" /> nota successiva
+              <span className="lg next" /> {tr('nota successiva')}
             </li>
           )}
           <li>
-            <span className="lg wrong">×</span> tasto diverso da quello atteso
+            <span className="lg wrong">×</span> {tr('tasto diverso da quello atteso')}
           </li>
           <li>
-            <span className="lg held" /> tasto che stai premendo
+            <span className="lg held" /> {tr('tasto che stai premendo')}
           </li>
           {outsideShown && (
             <li>
-              <span className="lg out" /> fuori dall'estensione del tuo strumento
+              <span className="lg out" /> {tr('fuori dall\'estensione del tuo strumento')}
             </li>
           )}
           {showFingering && hasFingering && (
             <li>
-              <span className="lg finger">1</span> dito consigliato (riga sopra i tasti)
+              <span className="lg finger">1</span> {tr('dito consigliato')} {poses ? tr('(numero sul dito)') : tr('(riga sopra i tasti)')}
             </li>
           )}
         </ul>
       )}
-      {showKeys && effectiveLabels === 'degrees' && (
+      {!simple && showKeys && effectiveLabels === 'degrees' && (
+        <p className="small muted">{tr('Gradi della scala di {0}: {1}. ↑ / ↓ = ottava sopra / sotto; ♯ / ♭ = nota alterata rispetto alla scala. I gradi indicano la nota, non il dito.', keyName(score.key, naming), degreeLegend)}</p>
+      )}
+      {!simple && labels === 'degrees' && effectiveLabels !== 'degrees' && (
         <p className="small muted">
-          Gradi della scala di {keyName(score.key, naming)}: {degreeLegend}. ↑ / ↓ = ottava sopra / sotto; ♯ / ♭ = nota
-          alterata rispetto alla scala. I gradi indicano la nota, non il dito.
+          {tr('La tonalità di questo brano non è indicata in modo affidabile: al posto dei gradi mostro i nomi delle note.')}
         </p>
       )}
-      {labels === 'degrees' && effectiveLabels !== 'degrees' && (
-        <p className="small muted">
-          La tonalità di questo brano non è indicata in modo affidabile: al posto dei gradi mostro i nomi delle note.
-        </p>
+      {!simple && showFingering && hasFingering && (
+        <p className="small muted">{tr('Dita: 1 = pollice, 2 = indice, 3 = medio, 4 = anulare, 5 = mignolo. È un\'indicazione di studio: l\'app non può verificare quale dito usi.{0}', proposedFingering ? tr(' Dove il brano non le indica, le dita sono calcolate dall’app.') : '')}</p>
       )}
-      {showFingering && hasFingering && (
-        <p className="small muted">
-          Dita: 1 = pollice, 2 = indice, 3 = medio, 4 = anulare, 5 = mignolo. È un'indicazione di studio: l'app non può
-          verificare quale dito usi.
-        </p>
-      )}
-      {!midi.connected && (
-        <p className="small muted">
-          Modalità demo: {showKeys ? 'tocca i tasti qui sopra oppure usa' : 'usa'} i tasti del computer (A S D F G H J K
-          = tasti bianchi da un Do, W E T Y U = tasti neri, Z e X = ottava giù e su)
-          {showKeys ? '' : '; per vedere dove cadono, passa alla guida «Entrambi»'}. Gli accordi vanno premuti quasi
-          insieme: con il mouse si preme un tasto alla volta, quindi per gli accordi servono i tasti del computer o più
-          dita su uno schermo tattile. I tentativi fatti così sono segnati come demo.
-        </p>
+      {!simple && !hears && (
+        <p className="small muted">{showKeys
+          ? tr('Modalità demo: tocca i tasti qui sopra oppure usa i tasti del computer ({0} = tasti bianchi da un Do, {1} = tasti neri, {2} e {3} = ottava giù e su).', letters.white, letters.black, letters.down, letters.up)
+          : tr('Modalità demo: usa i tasti del computer ({0} = tasti bianchi da un Do, {1} = tasti neri, {2} e {3} = ottava giù e su); per vedere dove cadono, passa alla guida «Entrambi».', letters.white, letters.black, letters.down, letters.up)}{' '}
+          {tr('Gli accordi vanno premuti quasi insieme: con il mouse si preme un tasto alla volta, quindi per gli accordi servono i tasti del computer o più dita su uno schermo tattile. I tentativi fatti così sono segnati come demo.')}</p>
       )}
 
-      <details>
-        <summary>Altre impostazioni</summary>
+      <details hidden={simple}>
+        <summary>{tr('Altre impostazioni')}</summary>
         <div className="stack">
           <div className="row">
             <label>
-              Parti dalla battuta{' '}
+              {tr('Parti dalla battuta')}{' '}
               <select
                 className="inline"
                 value={snap.measureIndex}
@@ -730,12 +990,12 @@ export function PracticePlayer({
                   )
                 }
               />
-              Ripeti un intervallo di battute (loop)
+              {tr('Ripeti un intervallo di battute (loop)')}
             </label>
             {snap.loop !== null && (
               <>
                 <label>
-                  dalla{' '}
+                  {tr('dalla battuta')}{' '}
                   <select
                     className="inline"
                     value={snap.loop.start}
@@ -749,7 +1009,7 @@ export function PracticePlayer({
                   </select>
                 </label>
                 <label>
-                  alla{' '}
+                  {tr('alla battuta')}{' '}
                   <select
                     className="inline"
                     value={snap.loop.end}
@@ -765,7 +1025,7 @@ export function PracticePlayer({
               </>
             )}
           </div>
-          {running && <p className="small muted">Metti in pausa per cambiare battuta di partenza o loop.</p>}
+          {running && <p className="small muted">{tr('Metti in pausa per cambiare battuta di partenza o loop.')}</p>}
 
           <div className="row">
             <label className="check">
@@ -777,7 +1037,7 @@ export function PracticePlayer({
                   savePrefs({ metronome: e.target.checked });
                 }}
               />
-              Metronomo {snap.mode === 'wait' ? '(suona solo in «A tempo»)' : ''}
+              {tr('Metronomo')} {snap.mode === 'wait' ? tr('(suona solo in «A tempo»)') : ''}
             </label>
             <label className="check">
               <input
@@ -788,7 +1048,18 @@ export function PracticePlayer({
                   savePrefs({ showFingering: e.target.checked });
                 }}
               />
-              Mostra le dita consigliate
+              {tr('Mostra le dita consigliate')}
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={showHands}
+                onChange={(e) => {
+                  setShowHands(e.target.checked);
+                  savePrefs({ showHands: e.target.checked });
+                }}
+              />
+              {tr('Mostra le mani sulla tastiera')}
             </label>
             <label className="check">
               <input
@@ -796,14 +1067,14 @@ export function PracticePlayer({
                 checked={prefs.keySound}
                 onChange={(e) => savePrefs({ keySound: e.target.checked }, true)}
               />
-              Suono dell'app anche per la tastiera MIDI (attivalo se usi un controller senza suoni propri)
+              {tr('Suono dell\'app anche per la tastiera MIDI (attivalo se usi un controller senza suoni propri)')}
             </label>
           </div>
 
           <div className="row">
-            <span className="small muted">Etichette sui tasti</span>
+            <span className="small muted">{tr('Etichette sui tasti')}</span>
             <Seg<KeyLabelMode>
-              label="Etichette sui tasti"
+              label={tr('Etichette sui tasti')}
               value={labels}
               options={[
                 { value: 'names', label: KEY_LABEL_MODES.names },
@@ -817,17 +1088,17 @@ export function PracticePlayer({
             />
             <label className="check">
               <input type="checkbox" checked={wholeKeyboard} onChange={(e) => setWholeKeyboard(e.target.checked)} />
-              Mostra tutta l'estensione dello strumento
+              {tr('Mostra tutta l\'estensione dello strumento')}
             </label>
           </div>
 
           {showScore && (
-            <div className="row" role="group" aria-label="Dimensione dello spartito">
-              <span className="small muted">Dimensione dello spartito</span>
+            <div className="row" role="group" aria-label={tr('Dimensione dello spartito')}>
+              <span className="small muted">{tr('Dimensione dello spartito')}</span>
               <button
                 type="button"
                 className="btn small"
-                aria-label="Riduci lo spartito"
+                aria-label={tr('Riduci lo spartito')}
                 onClick={() => setZoom((z) => Math.max(0.6, Math.round((z - 0.1) * 10) / 10))}
               >
                 −
@@ -836,7 +1107,7 @@ export function PracticePlayer({
               <button
                 type="button"
                 className="btn small"
-                aria-label="Ingrandisci lo spartito"
+                aria-label={tr('Ingrandisci lo spartito')}
                 onClick={() => setZoom((z) => Math.min(1.8, Math.round((z + 0.1) * 10) / 10))}
               >
                 +
@@ -848,16 +1119,17 @@ export function PracticePlayer({
 
       {emptyResult && (
         <div className="result">
-          <p>Non hai suonato nessuna nota in questo tentativo: non c'è nulla da salvare.</p>
+          <p>{tr('Non hai suonato nessuna nota in questo tentativo: non c\'è nulla da salvare.')}</p>
           <button type="button" className="btn" onClick={() => session.restart()}>
-            Ricomincia
+            {tr('Ricomincia')}
           </button>
         </div>
       )}
-      {result && (
+      {result && !simple && (
         <ResultPanel
           result={result}
           rhythmOnly={anyPitch}
+          touchAsked={session.asksTouch()}
           suggestions={suggestions}
           onRetry={() => {
             session.restart();
@@ -866,6 +1138,20 @@ export function PracticePlayer({
           onPassage={practisePassage}
           onApply={(s) => applyAction(s.action)}
         />
+      )}
+      {result && take && !simple && (
+        <div className="row take">
+          <button type="button" className="btn small" onClick={replayTake} aria-pressed={takeState === 'playing'}>
+            {takeState === 'playing' ? tr('Ferma') : tr('Riascoltati')}
+          </button>
+          {takeState === 'saved' ? (
+            <span className="small">{tr('✓ Salvata tra le registrazioni')}</span>
+          ) : (
+            <button type="button" className="btn small ghost" onClick={saveTake}>
+              {tr('Conserva la registrazione')}
+            </button>
+          )}
+        </div>
       )}
       {footer}
     </section>

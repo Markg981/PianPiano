@@ -17,6 +17,8 @@ import { ConnectPanel } from '../components/ConnectPanel';
 import { VirtualKeyboard } from '../components/VirtualKeyboard';
 import { formatDate } from '../labels';
 import { useApp } from '../state';
+import { tr } from '../../i18n';
+import { rich } from '../../i18n/rich';
 
 interface Calibration {
   state: CalibrationState;
@@ -26,19 +28,19 @@ interface Calibration {
 }
 
 const CALIBRATION_PROMPTS: Record<CalibrationState['step'], string> = {
-  lowest: 'Premi il tasto più a sinistra della tastiera (il più grave).',
-  highest: 'Ora premi il tasto più a destra (il più acuto).',
+  lowest: tr('Premi il tasto più a sinistra della tastiera (il più grave).'),
+  highest: tr('Ora premi il tasto più a destra (il più acuto).'),
   middleC:
-    'Se sai dov’è, premi il Do centrale. Serve a capire se la tastiera trasmette con trasposizione o ottava spostata.',
-  done: 'Calibrazione completata: controlla il riepilogo e salva.',
+    tr('Se sai dov’è, premi il Do centrale. Serve a capire se la tastiera trasmette con trasposizione o ottava spostata.'),
+  done: tr('Calibrazione completata: controlla il riepilogo e salva.'),
 };
 
 function presetLabel(id: string, label: string): string {
-  return id === GENERIC_PRESET_ID ? `Modello generico / Non conosco il modello (${label})` : label;
+  return id === GENERIC_PRESET_ID ? tr('Modello generico / Non conosco il modello ({0})', label) : label;
 }
 
 export function InstrumentScreen() {
-  const { profile, instruments, instrument, hub, midi, saveInstrument, setActiveInstrument, deleteInstrument } = useApp();
+  const { profile, instruments, instrument, hub, midi, mic, saveInstrument, setActiveInstrument, deleteInstrument } = useApp();
   const [presetId, setPresetId] = useState(GENERIC_PRESET_ID);
   const [calib, setCalib] = useState<Calibration | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -50,7 +52,8 @@ export function InstrumentScreen() {
   useEffect(() => {
     if (!calibrating) return;
     return hub.onNote((e) => {
-      if (e.type !== 'noteOn') return;
+      // Dal microfono i tasti estremi non si riconoscono con sicurezza: lì l'estensione si indica a schermo.
+      if (e.type !== 'noteOn' || e.source === 'mic') return;
       setCalib((c) => (c ? { ...c, state: calibrationNote(c.state, e.midi, e.source) } : c));
     });
   }, [hub, calibrating]);
@@ -81,7 +84,7 @@ export function InstrumentScreen() {
 
   const saveCalibration = () => {
     if (!calib || !result) return;
-    const name = calib.name.trim() || 'La mia tastiera';
+    const name = calib.name.trim() || tr('La mia tastiera');
     const base = calib.target ? { ...calib.target, name } : { profileId: profile.id, name };
     void saveInstrument(withPort(applyCalibration(base, result)), true);
     setCalib(null);
@@ -91,27 +94,22 @@ export function InstrumentScreen() {
 
   return (
     <div className="stack">
-      <h1>La tua tastiera</h1>
+      <h1>{tr('La tua tastiera')}</h1>
 
       <section className="card" aria-labelledby="ins-connect">
-        <h2 id="ins-connect">Collega la tastiera</h2>
+        <h2 id="ins-connect">{tr('Collega la tastiera')}</h2>
         <ConnectPanel showDiagnostics />
         {midi.connected && (
-          <p className="small muted">
-            Il nome della porta è quello che il sistema comunica al browser: non prova quale modello sia collegato,
-            soprattutto con un’interfaccia MIDI esterna.
-            {portSuggestion && !portSuggestion.generic
-              ? ` Dal nome potrebbe trattarsi di una ${portSuggestion.label}: se è così, puoi aggiungerla qui sotto.`
-              : ''}
-          </p>
+          <p className="small muted">{tr('Il nome della porta è quello che il sistema comunica al browser: non prova quale modello sia collegato, soprattutto con un’interfaccia MIDI esterna.{0}', portSuggestion && !portSuggestion.generic
+              ? tr(' Dal nome potrebbe trattarsi di una {0}: se è così, puoi aggiungerla qui sotto.', portSuggestion.label)
+              : '')}</p>
         )}
       </section>
 
       <section className="card" aria-labelledby="ins-middle">
-        <h2 id="ins-middle">Verifica il Do centrale</h2>
+        <h2 id="ins-middle">{tr('Verifica il Do centrale')}</h2>
         <p>
-          Premi «Verifica» e poi il Do centrale della tastiera: dovresti leggere <b>{midiLabel(MIDDLE_C, naming)}</b>.
-          L’app valuta i numeri MIDI ricevuti, non le etichette stampate sui tasti.
+          {rich('Premi «Verifica» e poi il Do centrale della tastiera: dovresti leggere {0}. L’app valuta i numeri MIDI ricevuti, non le etichette stampate sui tasti.', <b>{midiLabel(MIDDLE_C, naming)}</b>)}
         </p>
         <div className="row">
           <button
@@ -123,49 +121,43 @@ export function InstrumentScreen() {
               setCheckingC(true);
             }}
           >
-            {checkingC ? 'In attesa di un tasto…' : 'Verifica'}
+            {checkingC ? tr('In attesa di un tasto…') : tr('Verifica')}
           </button>
           {checkingC && (
             <button type="button" className="btn ghost" onClick={() => setCheckingC(false)}>
-              Annulla
+              {tr('Annulla')}
             </button>
           )}
         </div>
         <div role="status" aria-live="polite">
           {checkedC !== null &&
             (checkedC === MIDDLE_C ? (
-              <p className="banner ok">✓ Ricevuto {midiLabel(checkedC, naming)}: è il Do centrale.</p>
+              <p className="banner ok">{tr('✓ Ricevuto {0}: è il Do centrale.', midiLabel(checkedC, naming))}</p>
             ) : (
               <div className="banner warn">
                 <p>
-                  Ricevuto <b>{midiLabel(checkedC, naming)}</b>, non {midiLabel(MIDDLE_C, naming)}.
+                  {rich('Ricevuto {0}, non {1}.', <b>{midiLabel(checkedC, naming)}</b>, midiLabel(MIDDLE_C, naming))}
                 </p>
-                <p>
-                  {checkWarning ??
-                    'Se hai premuto un altro tasto, riprova. Se era proprio il Do centrale, la tastiera sta trasmettendo note spostate.'}{' '}
-                  Riporta a zero trasposizione e ottava sullo strumento, oppure ricalibra qui sotto.
-                </p>
+                <p>{tr('{0} Riporta a zero trasposizione e ottava sullo strumento, oppure ricalibra qui sotto.', checkWarning ??
+                    tr('Se hai premuto un altro tasto, riprova. Se era proprio il Do centrale, la tastiera sta trasmettendo note spostate.'))}</p>
               </div>
             ))}
         </div>
       </section>
 
       <section className="card" aria-labelledby="ins-saved">
-        <h2 id="ins-saved">I tuoi strumenti</h2>
+        <h2 id="ins-saved">{tr('I tuoi strumenti')}</h2>
         <p className="small muted">
-          Puoi salvare più strumenti, per esempio la tastiera di casa e il pianoforte della lezione. Cambiare strumento
-          non tocca lezioni, preferiti o progressi nei brani.
+          {tr('Puoi salvare più strumenti, per esempio la tastiera di casa e il pianoforte della lezione. Cambiare strumento non tocca lezioni, preferiti o progressi nei brani.')}
         </p>
         <fieldset className="stack">
-          <legend className="visually-hidden">Strumento attivo</legend>
+          <legend className="visually-hidden">{tr('Strumento attivo')}</legend>
           <label className="choice">
             <input type="radio" name="active-instrument" checked={!instrument} onChange={() => void setActiveInstrument(null)} />
             <span>
-              <b>Nessuno strumento salvato</b>
+              <b>{tr('Nessuno strumento salvato')}</b>
               <br />
-              <span className="small muted">
-                Si usa un’estensione predefinita di 61 tasti, da {midiLabel(36, naming)} a {midiLabel(96, naming)}.
-              </span>
+              <span className="small muted">{tr('Si usa un’estensione predefinita di 61 tasti, da {0} a {1}.', midiLabel(36, naming), midiLabel(96, naming))}</span>
             </span>
           </label>
           {instruments.map((ins) => {
@@ -180,32 +172,28 @@ export function InstrumentScreen() {
                     onChange={() => void setActiveInstrument(ins.id)}
                   />
                   <span>
-                    <b>{ins.name}</b> · {instrumentKeyCount(ins)} tasti
+                    <b>{ins.name}</b> · {tr('{0} tasti', instrumentKeyCount(ins))}
                     <br />
-                    <span className="small muted">
-                      Da {midiLabel(ins.lowest, naming)} a {midiLabel(ins.highest, naming)} ·{' '}
-                      {ins.kind === 'calibrated'
+                    <span className="small muted">{tr('Da {0} a {1} · {2}{3}', midiLabel(ins.lowest, naming), midiLabel(ins.highest, naming), ins.kind === 'calibrated'
                         ? `${
                             ins.calibratedBy === 'manual'
-                              ? 'estensione indicata a mano sullo schermo, non ricevuta dallo strumento'
-                              : 'estensione misurata dai tasti'
-                          }${ins.calibratedAt ? ` il ${formatDate(ins.calibratedAt)}` : ''}`
-                        : `estensione dal modello${preset?.rangeBasis === 'assumed' ? ', presunta: non ancora misurata' : ''}`}
-                      {ins.portName ? ` · ultima porta: «${ins.portName}»` : ''}
-                    </span>
+                              ? tr('estensione indicata a mano sullo schermo, non ricevuta dallo strumento')
+                              : tr('estensione misurata dai tasti')
+                          }${ins.calibratedAt ? tr(' il {0}', formatDate(ins.calibratedAt)) : ''}`
+                        : tr('estensione dal modello{0}', preset?.rangeBasis === 'assumed' ? tr(', presunta: non ancora misurata') : ''), ins.portName ? tr(' · ultima porta: «{0}»', ins.portName) : '')}</span>
                   </span>
                 </label>
                 <div className="row">
                   <button
                     type="button"
                     className="btn small"
-                    aria-label={`${ins.kind === 'calibrated' ? 'Ricalibra' : 'Misura l’estensione di'} «${ins.name}»`}
+                    aria-label={ins.kind === 'calibrated' ? tr('Ricalibra «{0}»', ins.name) : tr('Misura l’estensione di «{0}»', ins.name)}
                     onClick={() => {
                       setConfirmDelete(null);
                       setCalib({ state: startCalibration(), target: ins, name: ins.name });
                     }}
                   >
-                    {ins.kind === 'calibrated' ? 'Ricalibra' : 'Misura l’estensione'}
+                    {ins.kind === 'calibrated' ? tr('Ricalibra') : tr('Misura l’estensione')}
                   </button>
                   {confirmDelete === ins.id ? (
                     <>
@@ -216,21 +204,19 @@ export function InstrumentScreen() {
                           setConfirmDelete(null);
                           void deleteInstrument(ins.id);
                         }}
-                      >
-                        Conferma: elimina «{ins.name}»
-                      </button>
+                      >{tr('Conferma: elimina «{0}»', ins.name)}</button>
                       <button type="button" className="btn ghost small" onClick={() => setConfirmDelete(null)}>
-                        Annulla
+                        {tr('Annulla')}
                       </button>
                     </>
                   ) : (
                     <button
                       type="button"
                       className="btn ghost small"
-                      aria-label={`Elimina «${ins.name}»`}
+                      aria-label={tr('Elimina «{0}»', ins.name)}
                       onClick={() => setConfirmDelete(ins.id)}
                     >
-                      Elimina
+                      {tr('Elimina')}
                     </button>
                   )}
                 </div>
@@ -241,12 +227,12 @@ export function InstrumentScreen() {
       </section>
 
       <section className="card" aria-labelledby="ins-add">
-        <h2 id="ins-add">Aggiungi uno strumento</h2>
+        <h2 id="ins-add">{tr('Aggiungi uno strumento')}</h2>
         <div className="grid two">
           <div className="stack">
-            <h3>Da un modello</h3>
+            <h3>{tr('Da un modello')}</h3>
             <label className="field">
-              <span>Modello</span>
+              <span>{tr('Modello')}</span>
               <select className="inline" value={presetId} onChange={(e) => setPresetId(e.target.value)}>
                 {INSTRUMENT_PRESETS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -256,34 +242,29 @@ export function InstrumentScreen() {
               </select>
             </label>
             {selectedPreset && (
-              <p className="small muted">
-                {selectedPreset.keys} tasti, da {midiLabel(selectedPreset.lowest, naming)} a{' '}
-                {midiLabel(selectedPreset.highest, naming)}.
-                {selectedPreset.rangeBasis === 'assumed'
-                  ? ' Questa estensione è presunta: è la più comune per questo numero di tasti, ma va confermata misurandola.'
-                  : ''}
-              </p>
+              <p className="small muted">{tr('{0} tasti, da {1} a {2}.{3}', selectedPreset.keys, midiLabel(selectedPreset.lowest, naming), midiLabel(selectedPreset.highest, naming), selectedPreset.rangeBasis === 'assumed'
+                  ? tr(' Questa estensione è presunta: è la più comune per questo numero di tasti, ma va confermata misurandola.')
+                  : '')}</p>
             )}
             <div>
               <button type="button" className="btn" onClick={addFromPreset}>
-                Aggiungi e usa questo strumento
+                {tr('Aggiungi e usa questo strumento')}
               </button>
             </div>
           </div>
           <div className="stack">
-            <h3>Misurando la tastiera</h3>
+            <h3>{tr('Misurando la tastiera')}</h3>
             <p className="small">
-              Funziona con qualsiasi marca: premi il tasto più grave, il più acuto e, se vuoi, il Do centrale. L’app
-              salva i numeri MIDI ricevuti davvero. Rifallo se cambi trasposizione o ottava sullo strumento.
+              {tr('Funziona con qualsiasi marca: premi il tasto più grave, il più acuto e, se vuoi, il Do centrale. L’app salva i numeri MIDI ricevuti davvero. Rifallo se cambi trasposizione o ottava sullo strumento.')}
             </p>
             <div>
               <button
                 type="button"
                 className="btn"
                 disabled={calib !== null}
-                onClick={() => setCalib({ state: startCalibration(), target: null, name: 'La mia tastiera' })}
+                onClick={() => setCalib({ state: startCalibration(), target: null, name: tr('La mia tastiera') })}
               >
-                Calibra un nuovo strumento
+                {tr('Calibra un nuovo strumento')}
               </button>
             </div>
           </div>
@@ -292,13 +273,13 @@ export function InstrumentScreen() {
 
       {calib && (
         <section className="card accent" aria-labelledby="ins-calib">
-          <h2 id="ins-calib">{calib.target ? `Calibrazione di «${calib.target.name}»` : 'Calibrazione di un nuovo strumento'}</h2>
+          <h2 id="ins-calib">{calib.target ? tr('Calibrazione di «{0}»', calib.target.name) : tr('Calibrazione di un nuovo strumento')}</h2>
           <ol className="stepper">
             {(['lowest', 'highest', 'middleC', 'done'] as const).map((step, i, all) => {
               const at = all.indexOf(calib.state.step);
               return (
                 <li key={step} aria-current={calib.state.step === step ? 'step' : undefined} className={i < at ? 'done' : undefined}>
-                  {['Tasto più grave', 'Tasto più acuto', 'Do centrale', 'Riepilogo'][i]}
+                  {[tr('Tasto più grave'), tr('Tasto più acuto'), tr('Do centrale'), tr('Riepilogo')][i]}
                 </li>
               );
             })}
@@ -312,22 +293,21 @@ export function InstrumentScreen() {
             </p>
           )}
           <ul className="small">
-            <li>Tasto più grave: {calib.state.lowest !== null ? midiLabel(calib.state.lowest, naming) : '—'}</li>
-            <li>Tasto più acuto: {calib.state.highest !== null ? midiLabel(calib.state.highest, naming) : '—'}</li>
-            <li>
-              Do centrale:{' '}
-              {calib.state.middleC !== null
+            <li>{tr('Tasto più grave: {0}', calib.state.lowest !== null ? midiLabel(calib.state.lowest, naming) : '—')}</li>
+            <li>{tr('Tasto più acuto: {0}', calib.state.highest !== null ? midiLabel(calib.state.highest, naming) : '—')}</li>
+            <li>{tr('Do centrale: {0}', calib.state.middleC !== null
                 ? midiLabel(calib.state.middleC, naming)
                 : calib.state.step === 'done'
-                  ? 'non indicato'
-                  : '—'}
-            </li>
+                  ? tr('non indicato')
+                  : '—')}</li>
           </ul>
 
           {calib.state.step !== 'done' && (
             <>
               <p className="small muted">
-                Senza tastiera MIDI collegata puoi indicare i tasti qui sotto: utile per uno strumento senza uscita MIDI.
+                {mic.listening
+                  ? tr('Con il microfono i tasti si indicano qui sotto: dal suono dei tasti più gravi e più acuti l’estensione non si misura in modo sicuro.')
+                  : tr('Senza tastiera MIDI collegata puoi indicare i tasti qui sotto: utile per uno strumento senza uscita MIDI.')}
               </p>
               <VirtualKeyboard
                 low={21}
@@ -336,7 +316,7 @@ export function InstrumentScreen() {
                 naming={naming}
                 onDown={(m) => hub.demoNoteOn(m)}
                 onUp={(m) => hub.demoNoteOff(m)}
-                ariaLabel="Tastiera a 88 tasti per indicare l’estensione"
+                ariaLabel={tr('Tastiera a 88 tasti per indicare l’estensione')}
               />
             </>
           )}
@@ -344,19 +324,18 @@ export function InstrumentScreen() {
           {result && (
             <div className="stack">
               <p>
-                <b>{result.keys} tasti</b>, da {midiLabel(result.lowest, naming)} a {midiLabel(result.highest, naming)}.
+                {rich('{0}, da {1} a {2}.', <b>{tr('{0} tasti', result.keys)}</b>, midiLabel(result.lowest, naming), midiLabel(result.highest, naming))}
               </p>
               {result.by === 'manual' && (
                 <p className="small muted">
-                  Hai indicato almeno un tasto sulla tastiera a schermo: l’estensione verrà salvata come «indicata a mano»,
-                  non come misurata dallo strumento. Quando colleghi la tastiera puoi ricalibrarla premendo i tasti veri.
+                  {tr('Hai indicato almeno un tasto sulla tastiera a schermo: l’estensione verrà salvata come «indicata a mano», non come misurata dallo strumento. Quando colleghi la tastiera puoi ricalibrarla premendo i tasti veri.')}
                 </p>
               )}
               {middleCWarning(result.middleCOffset) && (
                 <p className="banner warn">{middleCWarning(result.middleCOffset)}</p>
               )}
               <label className="field">
-                <span>Nome dello strumento</span>
+                <span>{tr('Nome dello strumento')}</span>
                 <input
                   className="inline"
                   type="text"
@@ -371,21 +350,21 @@ export function InstrumentScreen() {
           <div className="row">
             {result && (
               <button type="button" className="btn primary" onClick={saveCalibration}>
-                Salva strumento
+                {tr('Salva strumento')}
               </button>
             )}
             {calib.state.step === 'middleC' && (
               <button type="button" className="btn" onClick={() => setCalib({ ...calib, state: skipMiddleC(calib.state) })}>
-                Salta il Do centrale
+                {tr('Salta il Do centrale')}
               </button>
             )}
             {calib.state.step !== 'lowest' && (
               <button type="button" className="btn ghost" onClick={() => setCalib({ ...calib, state: calibrationBack(calib.state) })}>
-                Indietro
+                {tr('Indietro')}
               </button>
             )}
             <button type="button" className="btn ghost" onClick={() => setCalib(null)}>
-              Annulla
+              {tr('Annulla')}
             </button>
           </div>
         </section>
@@ -393,17 +372,16 @@ export function InstrumentScreen() {
 
       {guide && (
         <section className="card" aria-labelledby="ins-guide">
-          <h2 id="ins-guide">Collegare la Yamaha PSR-E383</h2>
+          <h2 id="ins-guide">{tr('Collegare la Yamaha PSR-E383')}</h2>
           <p className="small muted">
-            Indicazioni ricavate dai manuali ufficiali Yamaha. <b>Non sono state provate su uno strumento reale</b>:
-            segui la verifica manuale del README la prima volta che colleghi la tastiera.
+            {tr('Indicazioni ricavate dai manuali ufficiali Yamaha.')} {rich('{0}: segui la verifica manuale del README la prima volta che colleghi la tastiera.', <b>{tr('Non sono state provate su uno strumento reale')}</b>)}
           </p>
           <ol className="steps">
             {guide.steps.map((s) => (
               <li key={s}>{s}</li>
             ))}
           </ol>
-          <h3>Dal manuale</h3>
+          <h3>{tr('Dal manuale')}</h3>
           <ul>
             {guide.facts.map((f) => (
               <li key={f}>{f}</li>
@@ -411,7 +389,7 @@ export function InstrumentScreen() {
           </ul>
           <div className="banner warn">
             <p>
-              <b>Da verificare sul tuo strumento</b>
+              <b>{tr('Da verificare sul tuo strumento')}</b>
             </p>
             <ul>
               {guide.toVerify.map((v) => (
@@ -420,7 +398,7 @@ export function InstrumentScreen() {
             </ul>
           </div>
           <p className="small">
-            Fonti:{' '}
+            {tr('Fonti:')}{' '}
             {guide.sources.map((s, i) => (
               <span key={s.url}>
                 {i > 0 ? ' · ' : ''}
@@ -434,26 +412,22 @@ export function InstrumentScreen() {
       )}
 
       <section className="card" aria-labelledby="ins-compat">
-        <h2 id="ins-compat">Altre tastiere e collegamenti</h2>
+        <h2 id="ins-compat">{tr('Altre tastiere e collegamenti')}</h2>
         <ul>
           <li>
-            <b>USB-MIDI:</b> qualsiasi tastiera, pianoforte digitale o controller che il sistema operativo espone al
-            browser come ingresso MIDI, di qualunque marca.
+            <b>{tr('USB-MIDI:')}</b> {tr('qualsiasi tastiera, pianoforte digitale o controller che il sistema operativo espone al browser come ingresso MIDI, di qualunque marca.')}
           </li>
           <li>
-            <b>Prese MIDI DIN:</b> tramite un’interfaccia USB-MIDI, se la sua porta compare nell’elenco qui sopra.
+            <b>{tr('Prese MIDI DIN:')}</b> {tr('tramite un’interfaccia USB-MIDI, se la sua porta compare nell’elenco qui sopra.')}
           </li>
           <li>
-            <b>Bluetooth MIDI:</b> non è garantito. Funziona solo se sistema e browser espongono la tastiera come
-            ingresso MIDI; verificalo con «Premi un tasto» prima di contarci.
+            <b>{tr('Bluetooth MIDI:')}</b> {tr('non è garantito. Funziona solo se sistema e browser espongono la tastiera come ingresso MIDI; verificalo con «Premi un tasto» prima di contarci.')}
           </li>
           <li>
-            <b>Tastiera senza uscita MIDI:</b> l’app non può sentire cosa suoni. Restano la guida visiva e la modalità
-            demo con la tastiera sullo schermo.
+            <b>{tr('Pianoforte acustico o tastiera senza uscita MIDI:')}</b> {tr('scegli qui sopra «Con il microfono»: l’app ascolta le note che suoni. È meno preciso del cavo e serve una stanza tranquilla.')}
           </li>
           <li>
-            <b>Browser:</b> serve un browser con Web MIDI, come Chrome o Edge su computer. Su tablet il supporto dipende
-            da sistema e browser: se manca, l’app lo segnala e resta la modalità demo.
+            <b>{tr('Browser:')}</b> {tr('per il cavo serve un browser con Web MIDI, come Chrome o Edge su computer; su tablet e telefoni spesso manca, e allora si usa il microfono, che funziona in tutti i browser recenti.')}
           </li>
         </ul>
       </section>

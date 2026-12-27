@@ -343,7 +343,7 @@ describe('esportazione e ripristino dei dati locali', () => {
     // Lo spartito importato è ancora utilizzabile dal motore dopo il giro in JSON.
     const [restored] = await target.listImported(parsed.data.profiles[0].id);
     expect(buildSteps(restored.score).map((s) => s.midis)).toEqual(buildSteps(testPiece()).map((s) => s.midis));
-    expect(backupFileName(new Date('2026-12-12T10:00:00Z'))).toBe('pianova-2026-12-12.json');
+    expect(backupFileName(new Date('2026-12-12T10:00:00Z'))).toBe('pianpiano-2026-12-12.json');
   });
 
   it('"sostituisci" elimina i dati presenti, "unisci" li conserva', async () => {

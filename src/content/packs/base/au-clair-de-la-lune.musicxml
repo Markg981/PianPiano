@@ -4,7 +4,7 @@
   <work><work-title>Au clair de la lune</work-title></work>
   <identification>
     <creator type="composer">Tradizionale francese</creator>
-    <encoding><software>Pianova</software></encoding>
+    <encoding><software>PianPiano</software></encoding>
   </identification>
   <part-list><score-part id="P1"><part-name>Pianoforte</part-name></score-part></part-list>
   <part id="P1">

@@ -6,11 +6,12 @@ import type {
   LearnerProfile,
   LessonProgress,
   PieceProgress,
+  Recording,
 } from './types';
 
 export const DB_NAME = 'pianova';
 /** Versione degli archivi IndexedDB (distinta dalla versione del formato di esportazione). */
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export interface PianoDb extends DBSchema {
   profiles: { key: string; value: LearnerProfile };
@@ -19,6 +20,7 @@ export interface PianoDb extends DBSchema {
   pieceProgress: { key: [string, string]; value: PieceProgress; indexes: { byProfile: string } };
   attempts: { key: string; value: AttemptRecord; indexes: { byProfile: string } };
   importedPieces: { key: string; value: ImportedPiece; indexes: { byProfile: string } };
+  recordings: { key: string; value: Recording; indexes: { byProfile: string } };
   meta: { key: string; value: unknown };
 }
 
@@ -31,6 +33,7 @@ export const STORE_NAMES = [
   'pieceProgress',
   'attempts',
   'importedPieces',
+  'recordings',
   'meta',
 ] as const;
 
@@ -52,6 +55,10 @@ export function openPianoDb(name: string = DB_NAME): Promise<PianoDatabase> {
       }
       if (!db.objectStoreNames.contains('importedPieces')) {
         db.createObjectStore('importedPieces', { keyPath: 'id' }).createIndex('byProfile', 'profileId');
+      }
+      // Dalla versione 2.
+      if (!db.objectStoreNames.contains('recordings')) {
+        db.createObjectStore('recordings', { keyPath: 'id' }).createIndex('byProfile', 'profileId');
       }
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
     },

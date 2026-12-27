@@ -1,5 +1,6 @@
 import type { MidiAccessLike, MidiAccessProvider, MidiInputLike } from './access';
 import type { NoteInputHub } from './input';
+import { tr } from '../i18n';
 
 /**
  * unsupported: il browser non espone Web MIDI · idle: permesso non ancora chiesto ·
@@ -34,7 +35,7 @@ export interface MidiPreference {
 }
 
 function portName(p: MidiInputLike): string {
-  return p.name && p.name.trim() ? p.name : 'Porta MIDI senza nome';
+  return p.name && p.name.trim() ? p.name : tr('Porta MIDI senza nome');
 }
 
 export class MidiManager {
@@ -99,7 +100,7 @@ export class MidiManager {
       const denied = name === 'SecurityError' || name === 'NotAllowedError';
       this.set({
         status: denied ? 'denied' : 'error',
-        errorMessage: denied ? null : ((err as Error | null)?.message ?? 'Errore sconosciuto'),
+        errorMessage: denied ? null : ((err as Error | null)?.message ?? tr('Errore sconosciuto')),
       });
     }
     return this.state;

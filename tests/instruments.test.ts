@@ -201,7 +201,7 @@ describe('calibrazione con tastiere simulate', () => {
   it('segnala una trasposizione o un cambio d\'ottava attivi sullo strumento', () => {
     expect(middleCWarning(null)).toBeNull();
     expect(middleCWarning(0)).toBeNull();
-    expect(middleCWarning(12)).toMatch(/1 ottava sopra/);
+    expect(middleCWarning(12)).toMatch(/un'ottava sopra/);
     expect(middleCWarning(-24)).toMatch(/2 ottave sotto/);
     expect(middleCWarning(-2)).toMatch(/2 semitoni sotto/);
   });

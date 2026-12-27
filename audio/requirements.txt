@@ -1,0 +1,16 @@
+# Versioni provate insieme (Python 3.10–3.13).
+torch==2.9.1
+torchaudio==2.9.1
+numpy>=1.26,<3
+scipy>=1.11
+librosa>=0.10.2,<2
+soxr>=0.5
+imageio-ffmpeg>=0.5
+onnxruntime>=1.18
+sherpa-onnx>=1.12
+pretty_midi>=0.2.10
+mir_eval>=0.7
+ncls>=0.0.68
+resampy>=0.4.3
+tqdm
+setuptools<81

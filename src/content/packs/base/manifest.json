@@ -3,13 +3,13 @@
   "version": 1,
   "id": "base",
   "name": "Pacchetto base",
-  "description": "Studi originali e melodie di pubblico dominio in arrangiamenti elementari scritti per Pianova.",
+  "description": "Studi originali e melodie di pubblico dominio in arrangiamenti elementari scritti per PianPiano.",
   "pieces": [
     {
       "id": "studio-prova",
       "file": "studio-prova.musicxml",
-      "title": "Studio di prova: pausa, ribattuto e accordo",
-      "author": "Pianova",
+      "title": "Primo studio: pausa, ribattuto e accordo",
+      "author": "PianPiano",
       "level": 1,
       "skills": [
         "ribattuti",
@@ -19,15 +19,15 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Pianova.",
-      "description": "Il brano di prova dell'app: in otto battute contiene una pausa, una nota ribattuta, un accordo e una legatura di valore.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Otto battute con un po’ di tutto: una pausa, una nota ribattuta, un accordo e una legatura di valore.",
       "handsVerified": true
     },
     {
       "id": "tre-note",
       "file": "tre-note.musicxml",
       "title": "Tre note",
-      "author": "Pianova",
+      "author": "PianPiano",
       "level": 1,
       "skills": [
         "note-vicine",
@@ -36,7 +36,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Pianova.",
+      "arrangement": "Composizione originale di PianPiano.",
       "description": "Solo Do, Re e Mi con le prime tre dita della mano destra.",
       "handsVerified": true
     },
@@ -44,7 +44,7 @@
       "id": "cinque-dita",
       "file": "cinque-dita.musicxml",
       "title": "Cinque dita",
-      "author": "Pianova",
+      "author": "PianPiano",
       "level": 1,
       "skills": [
         "note-vicine",
@@ -52,7 +52,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Pianova.",
+      "arrangement": "Composizione originale di PianPiano.",
       "description": "La mano destra resta ferma su Do–Sol: un dito per tasto.",
       "handsVerified": true
     },
@@ -60,7 +60,7 @@
       "id": "passi-sinistra",
       "file": "passi-sinistra.musicxml",
       "title": "Passi della sinistra",
-      "author": "Pianova",
+      "author": "PianPiano",
       "level": 2,
       "skills": [
         "mano-sinistra",
@@ -69,7 +69,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Pianova.",
+      "arrangement": "Composizione originale di PianPiano.",
       "description": "Lo stesso lavoro delle cinque dita, affidato alla mano sinistra in chiave di basso.",
       "handsVerified": true
     },
@@ -77,7 +77,7 @@
       "id": "battiti-silenzi",
       "file": "battiti-silenzi.musicxml",
       "title": "Battiti e silenzi",
-      "author": "Pianova",
+      "author": "PianPiano",
       "level": 2,
       "skills": [
         "pause",
@@ -87,7 +87,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Pianova.",
+      "arrangement": "Composizione originale di PianPiano.",
       "description": "Poche note e molto ritmo: semiminime, crome, una minima col punto e pause da contare.",
       "handsVerified": true
     },
@@ -104,7 +104,7 @@
       ],
       "source": "Canto di strada inglese del Settecento (\"Hot Cross Buns\"), tramandato oralmente.",
       "license": "Pubblico dominio: melodia tradizionale anonima, stampata già nel XVIII secolo.",
-      "arrangement": "Arrangiamento elementare scritto per Pianova a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
       "description": "Tre note che scendono: il primo brano vero per molte persone.",
       "handsVerified": true
     },
@@ -120,7 +120,7 @@
       ],
       "source": "Canzone per bambini statunitense dell'Ottocento (\"Mary Had a Little Lamb\"), versi di Sarah Josepha Hale (1830).",
       "license": "Pubblico dominio: melodia e versi pubblicati nella prima metà dell'Ottocento.",
-      "arrangement": "Arrangiamento elementare scritto per Pianova a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
       "description": "Do, Re, Mi e un salto al Sol, con molte note ribattute.",
       "handsVerified": true
     },
@@ -137,15 +137,66 @@
       ],
       "source": "Canone popolare francese (\"Frère Jacques\"), attestato nel Settecento.",
       "license": "Pubblico dominio: melodia tradizionale anonima del XVIII secolo.",
-      "arrangement": "Arrangiamento elementare scritto per Pianova a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
       "description": "Mano destra sola, con crome e un salto sotto il Do centrale.",
+      "handsVerified": true
+    },
+    {
+      "id": "vecchia-fattoria",
+      "file": "vecchia-fattoria.musicxml",
+      "title": "Nella vecchia fattoria",
+      "author": "Tradizionale",
+      "level": 2,
+      "skills": [
+        "ribattuti",
+        "salti",
+        "crome"
+      ],
+      "source": "Canzone popolare di lingua inglese (\"Old MacDonald Had a Farm\"), stampata in questa forma nel 1917.",
+      "license": "Pubblico dominio: melodia tradizionale anonima, pubblicata prima del 1929.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "description": "La canzone della fattoria: tante note ribattute sul Fa e un salto fino al La.",
+      "handsVerified": true
+    },
+    {
+      "id": "ponte-di-londra",
+      "file": "ponte-di-londra.musicxml",
+      "title": "Il ponte di Londra",
+      "author": "Tradizionale inglese",
+      "level": 2,
+      "skills": [
+        "note-vicine",
+        "punto",
+        "salti"
+      ],
+      "source": "Canzone per bambini inglese (\"London Bridge Is Falling Down\"), stampata nel Settecento.",
+      "license": "Pubblico dominio: melodia tradizionale anonima del XVIII secolo.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "description": "Una semiminima col punto all’inizio di ogni frase e un salto finale.",
+      "handsVerified": true
+    },
+    {
+      "id": "tanti-auguri",
+      "file": "tanti-auguri.musicxml",
+      "title": "Tanti auguri a te",
+      "author": "Patty e Mildred J. Hill",
+      "level": 3,
+      "skills": [
+        "salti",
+        "crome",
+        "note-vicine"
+      ],
+      "source": "Melodia di \"Good Morning to All\" (1893), nota in tutto il mondo come \"Happy Birthday to You\".",
+      "license": "Pubblico dominio: melodia pubblicata nel 1893; i diritti sono scaduti anche nell’Unione europea dal 2017.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "description": "In tre quarti, con un salto di ottava e un tasto nero: il Si bemolle.",
       "handsVerified": true
     },
     {
       "id": "due-mani-a-turno",
       "file": "due-mani-a-turno.musicxml",
       "title": "Due mani, a turno",
-      "author": "Pianova",
+      "author": "PianPiano",
       "level": 3,
       "skills": [
         "due-mani",
@@ -154,7 +205,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Pianova.",
+      "arrangement": "Composizione originale di PianPiano.",
       "description": "Prima una mano e poi l'altra, e solo alla fine tutte e due insieme.",
       "handsVerified": true
     },
@@ -170,7 +221,7 @@
       ],
       "source": "Canzone popolare francese del Settecento (\"Au clair de la lune\").",
       "license": "Pubblico dominio: melodia tradizionale anonima del XVIII secolo.",
-      "arrangement": "Arrangiamento elementare scritto per Pianova a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
       "description": "Melodia a destra, note lunghe a sinistra: Do e Sol.",
       "handsVerified": true
     },
@@ -187,7 +238,7 @@
       ],
       "source": "Tema del finale della Sinfonia n. 9 op. 125 (1824).",
       "license": "Pubblico dominio: l'autore è morto nel 1827.",
-      "arrangement": "Riduzione elementare in Do maggiore scritta per Pianova dal solo tema; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Riduzione elementare in Do maggiore scritta per PianPiano dal solo tema; nessuna edizione moderna è stata copiata.",
       "description": "Il tema dell'Inno alla gioia nella posizione delle cinque dita, con il basso su Do e Sol.",
       "handsVerified": true
     },
@@ -204,7 +255,7 @@
       ],
       "source": "Melodia francese \"Ah! vous dirai-je, maman\", pubblicata nel 1761 (nota anche come \"Brilla brilla la stellina\").",
       "license": "Pubblico dominio: melodia anonima del XVIII secolo.",
-      "arrangement": "Arrangiamento elementare scritto per Pianova a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
       "description": "Dodici battute con un salto di quinta in apertura e un basso che cambia a metà battuta.",
       "handsVerified": true
     },
@@ -212,7 +263,7 @@
       "id": "primi-accordi",
       "file": "primi-accordi.musicxml",
       "title": "Primi accordi",
-      "author": "Pianova",
+      "author": "PianPiano",
       "level": 4,
       "skills": [
         "accordi",
@@ -220,7 +271,7 @@
       ],
       "source": "Studio originale scritto per questa app.",
       "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
-      "arrangement": "Composizione originale di Pianova.",
+      "arrangement": "Composizione originale di PianPiano.",
       "description": "La sinistra tiene tre accordi (Do, Fa, Sol) mentre la destra canta.",
       "handsVerified": true
     },
@@ -239,8 +290,339 @@
       ],
       "source": "Ritornello di \"The One Horse Open Sleigh\" (1857), oggi noto come \"Jingle Bells\".",
       "license": "Pubblico dominio: pubblicato nel 1857, l'autore è morto nel 1893.",
-      "arrangement": "Arrangiamento elementare del solo ritornello scritto per Pianova; nessuna edizione moderna è stata copiata.",
+      "arrangement": "Arrangiamento elementare del solo ritornello scritto per PianPiano; nessuna edizione moderna è stata copiata.",
       "description": "Il ritornello con accordi tenuti alla sinistra: sedici battute per chiudere il percorso base.",
+      "handsVerified": true
+    },
+    {
+      "id": "crome-in-fila",
+      "file": "crome-in-fila.musicxml",
+      "title": "Crome in fila",
+      "author": "PianPiano",
+      "level": 2,
+      "skills": [
+        "crome",
+        "note-vicine"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Gruppi di quattro crome che salgono e scendono sulle cinque dita.",
+      "handsVerified": true
+    },
+    {
+      "id": "il-punto",
+      "file": "il-punto.musicxml",
+      "title": "Il punto",
+      "author": "PianPiano",
+      "level": 2,
+      "skills": [
+        "punto",
+        "note-vicine"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Il ritmo lunga–corta: semiminima col punto e croma.",
+      "handsVerified": true
+    },
+    {
+      "id": "scala-e-ritorno",
+      "file": "scala-e-ritorno.musicxml",
+      "title": "Su e giù per la scala",
+      "author": "PianPiano",
+      "level": 2,
+      "skills": [
+        "scale",
+        "note-vicine"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "La scala di Do su un’ottava, con il passaggio del pollice in salita e in discesa.",
+      "handsVerified": true
+    },
+    {
+      "id": "yankee-doodle",
+      "file": "yankee-doodle.musicxml",
+      "title": "Yankee Doodle",
+      "author": "Tradizionale",
+      "level": 3,
+      "skills": [
+        "due-mani",
+        "note-vicine"
+      ],
+      "source": "Canzone popolare angloamericana del Settecento.",
+      "license": "Pubblico dominio: melodia tradizionale anonima del XVIII secolo.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "description": "La melodia passa da una mano all’altra: i pollici sono vicini, intorno al Do centrale.",
+      "handsVerified": true
+    },
+    {
+      "id": "passeggiata-in-sol",
+      "file": "passeggiata-in-sol.musicxml",
+      "title": "Passeggiata in Sol",
+      "author": "PianPiano",
+      "level": 3,
+      "skills": [
+        "due-mani",
+        "tasti-neri"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "In Sol maggiore: il Fa diesis è in chiave e la sinistra tiene note lunghe.",
+      "handsVerified": true
+    },
+    {
+      "id": "piccolo-valzer",
+      "file": "piccolo-valzer.musicxml",
+      "title": "Piccolo valzer",
+      "author": "PianPiano",
+      "level": 3,
+      "skills": [
+        "due-mani",
+        "tre-quarti"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Un valzer in tre quarti: la sinistra segna l’inizio di ogni battuta.",
+      "handsVerified": true
+    },
+    {
+      "id": "tre-accordi",
+      "file": "tre-accordi.musicxml",
+      "title": "Tre accordi",
+      "author": "PianPiano",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "accordi"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Do, Fa e Sol settima con la sinistra, un accordo per battuta, sotto una melodia semplice.",
+      "handsVerified": true
+    },
+    {
+      "id": "oh-susanna",
+      "file": "oh-susanna.musicxml",
+      "title": "Oh! Susanna",
+      "author": "Stephen Foster",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "accordi",
+        "estensione",
+        "levare"
+      ],
+      "source": "Canzone americana pubblicata nel 1848.",
+      "license": "Pubblico dominio: Foster è morto nel 1864.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "description": "Parte in levare, sale fino al La con la mano allargata e si accompagna con tre accordi.",
+      "handsVerified": true
+    },
+    {
+      "id": "amazing-grace",
+      "file": "amazing-grace.musicxml",
+      "title": "Amazing Grace",
+      "author": "Tradizionale",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "tre-quarti",
+        "levare",
+        "salti"
+      ],
+      "source": "Melodia «New Britain», tradizionale americana stampata nel 1829 e nota come «Amazing Grace».",
+      "license": "Pubblico dominio: melodia tradizionale del primo Ottocento.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "description": "In tre quarti e in levare, in Sol maggiore: la sinistra tiene una nota per battuta.",
+      "handsVerified": true
+    },
+    {
+      "id": "astro-del-ciel",
+      "file": "astro-del-ciel.musicxml",
+      "title": "Astro del ciel",
+      "author": "Franz Xaver Gruber",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "tre-quarti",
+        "punto",
+        "salti"
+      ],
+      "source": "«Stille Nacht» (1818), canto di Natale austriaco noto in Italia come «Astro del ciel».",
+      "license": "Pubblico dominio: Gruber è morto nel 1863.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "description": "Il ritmo lunga–corta in tre quarti; la mano destra cambia posizione a ogni frase.",
+      "handsVerified": true
+    },
+    {
+      "id": "canone-pachelbel",
+      "file": "canone-pachelbel.musicxml",
+      "title": "Canone (tema)",
+      "author": "Johann Pachelbel",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "salti"
+      ],
+      "source": "Canone in Re maggiore per tre violini e basso continuo (fine del Seicento), qui trasportato in Do.",
+      "license": "Pubblico dominio: Pachelbel è morto nel 1706.",
+      "arrangement": "Riduzione elementare scritta per PianPiano: il basso e le prime due frasi dei violini.",
+      "description": "Il basso comincia da solo e si ripete uguale; sopra, la destra entra con due frasi che scendono.",
+      "handsVerified": true
+    },
+    {
+      "id": "minuetto-in-sol",
+      "file": "minuetto-in-sol.musicxml",
+      "title": "Minuetto in Sol",
+      "author": "Christian Petzold",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "crome",
+        "tre-quarti",
+        "tasti-neri",
+        "salti"
+      ],
+      "source": "Minuetto in Sol maggiore dal «Quaderno di Anna Magdalena Bach» (1725), a lungo attribuito a J. S. Bach (BWV Anh. 114).",
+      "license": "Pubblico dominio: Petzold è morto nel 1733.",
+      "arrangement": "Melodia originale con un basso semplificato scritto per PianPiano.",
+      "description": "Le prime sedici battute: crome a gruppi di quattro, un salto di ottava e il Fa diesis in chiave.",
+      "handsVerified": true
+    },
+    {
+      "id": "greensleeves",
+      "file": "greensleeves.musicxml",
+      "title": "Greensleeves",
+      "author": "Tradizionale inglese",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "tre-quarti",
+        "punto",
+        "tasti-neri",
+        "levare"
+      ],
+      "source": "Ballata inglese del Cinquecento, registrata per la prima volta nel 1580.",
+      "license": "Pubblico dominio: melodia tradizionale anonima del XVI secolo.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "description": "In La minore, con il Sol diesis e il Fa diesis: strofa e ritornello, trentadue battute.",
+      "handsVerified": true
+    },
+    {
+      "id": "sera-d-inverno",
+      "file": "sera-d-inverno.musicxml",
+      "title": "Sera d’inverno",
+      "author": "PianPiano",
+      "level": 2,
+      "skills": [
+        "due-mani",
+        "minore",
+        "note-vicine"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "In La minore, con le cinque dita da La a Mi: la sinistra tiene una nota lunga per battuta.",
+      "handsVerified": true
+    },
+    {
+      "id": "canta-e-saltella",
+      "file": "canta-e-saltella.musicxml",
+      "title": "Canta e saltella",
+      "author": "PianPiano",
+      "level": 3,
+      "skills": [
+        "due-mani",
+        "legato",
+        "staccato",
+        "pause"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Una battuta legata e una staccata, a turno: l’arco unisce le note, il puntino dello staccato le accorcia.",
+      "handsVerified": true
+    },
+    {
+      "id": "ninna-nanna",
+      "file": "ninna-nanna.musicxml",
+      "title": "Ninna nanna",
+      "author": "Johannes Brahms",
+      "level": 3,
+      "skills": [
+        "due-mani",
+        "legato",
+        "tre-quarti",
+        "levare",
+        "punto"
+      ],
+      "source": "«Wiegenlied» op. 49 n. 4 (1868), la ninna nanna più conosciuta al mondo.",
+      "license": "Pubblico dominio: Brahms è morto nel 1897.",
+      "arrangement": "Melodia originale trasportata in Do, con un basso di una nota per battuta scritto per PianPiano.",
+      "description": "Tutta legata, in tre quarti e in levare: ogni arco è una frase, da suonare in un solo respiro. La destra resta tra il Do centrale e quello sopra.",
+      "handsVerified": true
+    },
+    {
+      "id": "auld-lang-syne",
+      "file": "auld-lang-syne.musicxml",
+      "title": "Auld Lang Syne",
+      "author": "Tradizionale scozzese",
+      "level": 4,
+      "skills": [
+        "due-mani",
+        "accordi",
+        "tasti-neri",
+        "punto",
+        "levare",
+        "estensione"
+      ],
+      "source": "Canto tradizionale scozzese pubblicato alla fine del Settecento con i versi di Robert Burns; in Italia la melodia è nota come «Valzer delle candele».",
+      "license": "Pubblico dominio: melodia tradizionale del XVIII secolo.",
+      "arrangement": "Arrangiamento elementare scritto per PianPiano a partire dalla sola melodia tradizionale; nessuna edizione moderna è stata copiata.",
+      "description": "In Fa maggiore: la sinistra accompagna con Fa, Si bemolle e Do settima, la destra si allarga dal Do al Re sopra.",
+      "handsVerified": true
+    },
+    {
+      "id": "sonatina-del-mattino",
+      "file": "sonatina-del-mattino.musicxml",
+      "title": "Sonatina del mattino",
+      "author": "PianPiano",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "basso-albertino",
+        "crome",
+        "accordi"
+      ],
+      "source": "Studio originale scritto per questa app.",
+      "license": "Originale del progetto, messo a disposizione con licenza CC0 1.0.",
+      "arrangement": "Composizione originale di PianPiano.",
+      "description": "Nello stile delle sonatine classiche: la destra canta, la sinistra accompagna con il basso albertino in crome.",
+      "handsVerified": true
+    },
+    {
+      "id": "per-elisa",
+      "file": "per-elisa.musicxml",
+      "title": "Per Elisa (inizio)",
+      "author": "Ludwig van Beethoven",
+      "level": 5,
+      "skills": [
+        "due-mani",
+        "minore",
+        "semicrome",
+        "tasti-neri",
+        "levare"
+      ],
+      "source": "«Für Elise», bagatella in La minore WoO 59 (1810), pubblicata dopo la morte dell’autore.",
+      "license": "Pubblico dominio: Beethoven è morto nel 1827.",
+      "arrangement": "Le prime otto battute nella scrittura originale: una mano dopo l’altra, senza note aggiunte né tolte.",
+      "description": "Il tema che tutti riconoscono, in tre ottavi: semicrome, il Re diesis e il Sol diesis. Si impara lentamente, una frase alla volta. Il metronomo batte le crome: tre per battuta.",
       "handsVerified": true
     }
   ]

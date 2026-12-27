@@ -26,6 +26,12 @@ export interface TimedOptions {
   matchWindowMs: number;
   /** Esercizi di solo ritmo: qualunque tasto vale per la nota attesa. */
   anyPitch?: boolean;
+  /**
+   * Ritardo con cui le note possono arrivare rispetto a quando sono state suonate (dal microfono
+   * servono alcuni decimi di secondo per riconoscerle). Una nota attesa viene data per mancata
+   * solo dopo questo tempo in più: l'istante di ogni nota resta quello vero dell'attacco.
+   */
+  inputLagMs?: number;
 }
 
 export interface TimedTarget {
@@ -69,6 +75,8 @@ export class TimedEngine {
   state: TimedState = 'idle';
   passes = 0;
   readonly targets: TimedTarget[] = [];
+  /** Vedi `TimedOptions.inputLagMs`: si può cambiare anche durante l'esecuzione. */
+  inputLagMs: number;
 
   private readonly beatMs: number;
   private segStartBeat = 0;
@@ -85,6 +93,7 @@ export class TimedEngine {
   ) {
     this.beatMs = 60000 / opts.bpm;
     this.pausedBeat = opts.startBeat;
+    this.inputLagMs = Math.max(0, opts.inputLagMs ?? 0);
   }
 
   start(nowMs: number): void {
@@ -143,7 +152,7 @@ export class TimedEngine {
     if (this.state !== 'running') return [];
     const events: TimedEvent[] = [];
     for (;;) {
-      this.markMisses(nowMs, events);
+      this.markMisses(nowMs - this.inputLagMs, events);
       if (nowMs >= this.segEndMs && this.opts.loop) {
         this.passes++;
         this.beginSegment(this.opts.rangeStart, this.segEndMs, true);
@@ -160,10 +169,30 @@ export class TimedEngine {
     return events;
   }
 
+  /**
+   * Note attese intorno a `nowMs`, raggruppate per momento (un gruppo = un accordo): serve a dire
+   * al microfono che cosa aspettarsi. Un accordo resta intero finché gli manca anche una sola
+   * nota: quelle già riconosciute aiutano a riconoscere le altre.
+   */
+  pendingAround(nowMs: number, beforeMs: number, afterMs: number): number[][] {
+    const groups = new Map<number, { midis: number[]; open: boolean }>();
+    for (const t of this.targets) {
+      if ((t.status !== 'pending' && t.status !== 'hit') || t.timeMs < nowMs - beforeMs || t.timeMs > nowMs + afterMs) continue;
+      let group = groups.get(t.timeMs);
+      if (!group) groups.set(t.timeMs, (group = { midis: [], open: false }));
+      group.midis.push(t.midi);
+      if (t.status === 'pending') group.open = true;
+    }
+    return [...groups.entries()]
+      .filter((g) => g[1].open)
+      .sort((a, b) => a[0] - b[0])
+      .map((g) => g[1].midis);
+  }
+
   /** Mette in pausa conservando la posizione; le note non ancora dovute non contano. */
   pause(nowMs: number): void {
     if (this.state !== 'running') return;
-    this.markMisses(nowMs, []);
+    this.markMisses(nowMs - this.inputLagMs, []);
     this.pausedBeat = Math.max(this.opts.rangeStart, this.positionBeat(nowMs));
     for (const t of this.targets) if (t.status === 'pending') t.status = 'dropped';
     this.state = 'paused';

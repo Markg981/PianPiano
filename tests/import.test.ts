@@ -13,6 +13,10 @@ import { midiToScore, parseMidiFile } from '../src/music/midi-file/parse';
 import { ImportError, type ImportErrorCode } from '../src/music/musicxml/parse';
 import { scoreToMusicXml } from '../src/music/musicxml/serialize';
 import { buildSteps } from '../src/music/timeline';
+import { deflateRawSync } from 'node:zlib';
+import { difficultyOf } from '../src/music/difficulty';
+import { openFile } from '../src/music/import';
+import { VERSIONS } from '../src/music/simplify';
 import { INVALID_XML, NO_NOTES, NOT_MUSICXML, testPiece, TIMEWISE, WITH_REPEAT } from './fixtures';
 
 // --- Costruzione di file MIDI standard in memoria -------------------------------------------
@@ -206,7 +210,7 @@ describe('da MIDI a brano per la tastiera guidata', () => {
     ]);
     expect(score.measures).toHaveLength(1);
     expect(score.measures[0].length).toBe(3);
-    expect(score.issues.map((i) => i.code)).toEqual(['midi-keys-only', 'midi-quantized']);
+    expect(score.issues.map((i) => i.code)).toEqual(['midi-transcribed']);
 
     const steps = buildSteps(score);
     expect(steps.map((s) => [s.onset, s.midis])).toEqual([
@@ -285,7 +289,7 @@ describe('riconoscimento del formato', () => {
   });
 
   it('il selettore di file propone solo i formati davvero supportati', () => {
-    expect(ACCEPTED_EXTENSIONS.split(',')).toEqual(['.musicxml', '.xml', '.mid', '.midi']);
+    expect(ACCEPTED_EXTENSIONS.split(',')).toEqual(['.musicxml', '.mxl', '.xml', '.mid', '.midi']);
   });
 
   it('ricava il titolo dal nome del file', () => {
@@ -335,7 +339,7 @@ describe('import di un file', () => {
     expect(outcome.kind).toBe('musicxml');
   });
 
-  it('importa un MIDI proponendo le tracce, senza promettere uno spartito', () => {
+  it('importa un MIDI proponendo le tracce e dichiara che lo spartito è trascritto', () => {
     const outcome = importFromBytes('valzer_lento.mid', twoHandFile());
     expect(outcome.kind).toBe('midi');
     if (outcome.kind !== 'midi') return;
@@ -343,7 +347,7 @@ describe('import di un file', () => {
     expect(outcome.parsed.tracks).toHaveLength(2);
     expect(outcome.suggested).toEqual({ 0: 'R', 1: 'L' });
     const score = midiToScore(outcome.parsed, outcome.suggested, outcome.title);
-    expect(score.issues.some((i) => i.code === 'midi-keys-only')).toBe(true);
+    expect(score.issues.some((i) => i.code === 'midi-transcribed')).toBe(true);
   });
 
   it('segnala le ripetizioni prima della pratica invece di ignorarle', () => {
@@ -385,5 +389,99 @@ describe('import di un file', () => {
     expect(importErrorMessage(new ImportError('too-large', 'Messaggio preciso.'))).toBe('Messaggio preciso.');
     expect(importErrorMessage(new TypeError('x is undefined'))).toContain('MusicXML');
     expect(importErrorMessage('boh')).not.toContain('undefined');
+  });
+});
+
+/** ZIP minimo: basta l'indice in fondo, senza checksum. */
+function zip(files: Array<{ name: string; data: Uint8Array; store?: boolean; flags?: number }>): Uint8Array {
+  const parts: Uint8Array[] = [];
+  const index: Uint8Array[] = [];
+  let at = 0;
+  for (const f of files) {
+    const body = f.store ? f.data : new Uint8Array(deflateRawSync(f.data));
+    const name = new TextEncoder().encode(f.name);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(26, name.length, true);
+    const central = new DataView(new ArrayBuffer(46));
+    central.setUint32(0, 0x02014b50, true);
+    central.setUint16(8, f.flags ?? 0, true);
+    central.setUint16(10, f.store ? 0 : 8, true);
+    central.setUint32(20, body.length, true);
+    central.setUint16(28, name.length, true);
+    central.setUint32(42, at, true);
+    parts.push(new Uint8Array(local.buffer), name, body);
+    index.push(new Uint8Array(central.buffer), name);
+    at += 30 + name.length + body.length;
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(10, files.length, true);
+  end.setUint32(16, at, true);
+  return new Uint8Array([...parts, ...index, new Uint8Array(end.buffer)].flatMap((p) => [...p]));
+}
+
+describe('MusicXML compresso (.mxl)', () => {
+  const enc = (s: string) => new TextEncoder().encode(s);
+  const xml = enc(scoreToMusicXml(testPiece()));
+  const container = enc('<?xml version="1.0"?><container><rootfiles><rootfile full-path="spartiti/vero.xml"/></rootfiles></container>');
+
+  it('apre lo spartito indicato dal contenitore', async () => {
+    const bytes = zip([
+      { name: 'altro.xml', data: enc('<x/>') },
+      { name: 'META-INF/container.xml', data: container, store: true },
+      { name: 'spartiti/vero.xml', data: xml },
+    ]);
+    const r = await openFile('brano.mxl', bytes);
+    expect(r.kind).toBe('musicxml');
+    if (r.kind === 'musicxml') expect(buildSteps(r.score).map((s) => s.midis)).toEqual(buildSteps(testPiece()).map((s) => s.midis));
+  });
+
+  it('senza contenitore usa il primo MusicXML; gli altri file passano invariati', async () => {
+    expect((await openFile('brano.mxl', zip([{ name: 'a.musicxml', data: xml }]))).kind).toBe('musicxml');
+    expect((await openFile('brano.mid', twoHandFile())).kind).toBe('midi');
+  });
+
+  it('archivi danneggiati, protetti, senza spartito o troppo grandi: messaggio chiaro', async () => {
+    const good = zip([{ name: 'a.xml', data: xml }]);
+    const broken = good.slice();
+    broken.fill(255, 40, 80);
+    for (const [bytes, code] of [
+      [good.subarray(0, 60), 'compressed-mxl'],
+      [broken, 'compressed-mxl'],
+      [zip([{ name: 'note.txt', data: enc('ciao') }]), 'compressed-mxl'],
+      [zip([{ name: 'a.xml', data: xml, flags: 1 }]), 'compressed-mxl'],
+      [zip([{ name: 'a.xml', data: new Uint8Array(IMPORT_LIMITS.maxFileBytes + 10) }]), 'too-large'],
+    ] as const) {
+      await expect(openFile('x.mxl', bytes)).rejects.toMatchObject({ code });
+    }
+  });
+});
+
+describe('tre versioni di un MIDI', () => {
+  /** Sedicesimi a destra, accordi pieni a sinistra. */
+  const events: Ev[] = [];
+  for (let i = 0; i < 32; i++) {
+    if (i % 4 === 0) events.push(on(0, 40), on(0, 47), on(0, 52), on(0, 56));
+    events.push(on(0, 72 + (i % 5) * 2), off(120, 72 + (i % 5) * 2));
+    if (i % 4 === 3) events.push(off(0, 40), off(0, 47), off(0, 52), off(0, 56));
+  }
+  const parsed = parseMidiFile(smf([track([...events, END])]));
+  const [easy, medium, full] = VERSIONS.map((v) => midiToScore(parsed, { 0: 'both' }, 'x', v));
+  const most = (s: typeof easy, h: 'R' | 'L') => Math.max(...buildSteps(s, h).map((x) => x.midis.length));
+
+  it('riducono note e ritmo, e la difficoltà cresce', () => {
+    expect([most(easy, 'R'), most(easy, 'L')]).toEqual([1, 1]);
+    expect(most(medium, 'L')).toBeLessThanOrEqual(2);
+    expect(most(full, 'L')).toBe(4);
+    expect(Math.min(...medium.notes.map((n) => n.duration))).toBeGreaterThanOrEqual(0.5);
+    const levels = [easy, medium, full].map((s) => difficultyOf(s).level);
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
+    expect(levels[2]).toBeGreaterThan(levels[0]);
+  });
+
+  it('la completa è identica a prima e solo le altre dichiarano la riduzione', () => {
+    expect(full).toEqual(midiToScore(parsed, { 0: 'both' }, 'x'));
+    expect([easy, medium, full].map((s) => s.issues.some((i) => i.code === 'simplified'))).toEqual([true, true, false]);
   });
 });

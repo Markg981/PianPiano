@@ -47,6 +47,12 @@ export interface ScoreNote {
   dots: number;
   /** Diteggiatura 1–5 se presente nel file. Non viene mai valutata. */
   fingering?: number;
+  /** Puntino di staccato scritto sulla nota: la nota dura meno del suo valore. */
+  staccato?: boolean;
+  /** Da questa nota parte un arco di legato (legatura di espressione). */
+  slurStart?: boolean;
+  /** Su questa nota arriva un arco di legato. */
+  slurStop?: boolean;
   /** Gruppo irregolare (es. terzina: actual 3, normal 2). */
   tuplet?: { actual: number; normal: number };
 }
@@ -115,6 +121,8 @@ export interface Score {
   issues: ScoreIssue[];
   /** Da dove viene il modello: decide se lo spartito è affidabile. */
   origin: 'musicxml' | 'midi';
+  /** Solo MIDI: ritmo e pause sono stati trascritti, quindi lo spartito si può mostrare. */
+  notated?: boolean;
   /** Semitoni di trasposizione applicati rispetto all'originale. */
   transposedBy: number;
 }

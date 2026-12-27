@@ -1,15 +1,20 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ASSESSMENT_CONFIG } from '../../config';
 import { matchesTarget, targetKeys } from '../../content/lessons';
 import type { FindTarget } from '../../content/lessons';
 import { midiName } from '../../music/pitch';
 import { useApp } from '../state';
+import { demoKeyLetters } from '../../midi/demo';
+import { oneOf, useMicHints } from '../useMicHints';
 import { useDemoKeys } from './useDemoKeys';
 import { VirtualKeyboard } from './VirtualKeyboard';
+import { localeInfo, tr } from '../../i18n';
 
 interface Props {
   targets: FindTarget[];
   onDone: (outcome: { found: number; asked: number }) => void;
+  /** Chiamata a ogni nuova richiesta, per esempio per leggerla ad alta voce. */
+  onAsk?: (prompt: string) => void;
 }
 
 type Phase = 'asking' | 'found' | 'revealed';
@@ -19,9 +24,9 @@ type Phase = 'asking' | 'found' | 'revealed';
  * (darebbero la risposta). Dopo due tentativi sbagliati la soluzione viene mostrata, senza
  * penalità: serve a imparare dove si trova il tasto.
  */
-export function FindQuiz({ targets, onDone }: Props) {
-  const { hub, range, profile, midi } = useApp();
-  const naming = profile?.naming ?? 'it';
+export function FindQuiz({ targets, onDone, onAsk }: Props) {
+  const { hub, range, profile, hears } = useApp();
+  const naming = profile?.naming ?? localeInfo().naming;
   const input = useSyncExternalStore(hub.subscribe, hub.getSnapshot);
   const [index, setIndex] = useState(0);
   const [, setTries] = useState(0);
@@ -30,12 +35,19 @@ export function FindQuiz({ targets, onDone }: Props) {
   const [lastWrong, setLastWrong] = useState<number | null>(null);
 
   const target = targets[index];
+  const askRef = useRef(onAsk);
+  askRef.current = onAsk;
+  useEffect(() => {
+    if (target) askRef.current?.(target.prompt);
+  }, [target]);
   const display = useMemo(() => {
     const low = Math.max(range.lowest, 48);
     const high = Math.min(range.highest, 84);
     return high - low >= 12 ? { low, high } : { low: 48, high: 84 };
   }, [range]);
   const demoBase = useDemoKeys(hub, 60, display.low, display.high);
+  // Dal microfono: il tasto richiesto (in qualunque ottava vada bene) viene riconosciuto con più sicurezza.
+  useMicHints(phase === 'asking' && target ? oneOf(targetKeys(target, range.lowest, range.highest)) : null);
 
   useEffect(() => {
     if (phase !== 'asking' || !target) return;
@@ -77,22 +89,16 @@ export function FindQuiz({ targets, onDone }: Props) {
 
   return (
     <div className="player">
-      <p className="player-status">
-        Richiesta {index + 1} di {targets.length}
-      </p>
+      <p className="player-status">{tr('Richiesta {0} di {1}', index + 1, targets.length)}</p>
       <p className="todo">{target.prompt}</p>
 
       <div className="feedback" aria-live="polite">
         {phase === 'asking' && lastWrong !== null && (
-          <span className="bad">
-            Hai premuto {midiName(lastWrong, naming)}: non è questo. {target.hint}
-          </span>
+          <span className="bad">{tr('Hai premuto {0}: non è questo. {1}', midiName(lastWrong, naming), target.hint)}</span>
         )}
-        {phase === 'found' && <span className="good">✓ Trovato.</span>}
+        {phase === 'found' && <span className="good">{tr('✓ Trovato.')}</span>}
         {phase === 'revealed' && (
-          <span>
-            Te lo mostro io: è il tasto segnato con «?». {target.hint} Nessuna penalità: riproverai più avanti.
-          </span>
+          <span>{tr('Te lo mostro io: è il tasto segnato con «?». {0} Nessuna penalità: riproverai più avanti.', target.hint)}</span>
         )}
       </div>
 
@@ -105,27 +111,26 @@ export function FindQuiz({ targets, onDone }: Props) {
         wrong={phase === 'asking' ? lastWrong : null}
         labels="off"
         naming={naming}
-        demoBase={midi.connected ? null : demoBase}
+        demoBase={hears ? null : demoBase}
         onDown={(m) => hub.demoNoteOn(m)}
         onUp={(m) => hub.demoNoteOff(m)}
-        ariaLabel="Tastiera virtuale: premi il tasto richiesto sulla tua tastiera oppure qui"
+        ariaLabel={tr('Tastiera virtuale: premi il tasto richiesto sulla tua tastiera oppure qui')}
       />
 
       <div className="row" style={{ marginTop: 10 }}>
         {phase === 'asking' ? (
           <button type="button" className="btn small" onClick={() => setPhase('revealed')}>
-            Non lo so, mostramelo
+            {tr('Non lo so, mostramelo')}
           </button>
         ) : (
           <button type="button" className="btn primary" onClick={advance}>
-            {index + 1 >= targets.length ? 'Concludi' : 'Avanti'}
+            {index + 1 >= targets.length ? tr('Concludi') : tr('Avanti')}
           </button>
         )}
       </div>
-      {!midi.connected && (
+      {!hears && (
         <p className="small muted">
-          Modalità demo: tocca i tasti qui sopra oppure usa i tasti del computer indicati sui tasti (Z e X cambiano
-          ottava).
+          {tr('Modalità demo: tocca i tasti qui sopra oppure usa i tasti del computer indicati sui tasti ({0} e {1} cambiano ottava).', demoKeyLetters().down, demoKeyLetters().up)}
         </p>
       )}
     </div>

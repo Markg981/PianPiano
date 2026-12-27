@@ -14,15 +14,16 @@ import type { AssessmentOutcome } from '../../storage/types';
 import { FindQuiz } from '../components/FindQuiz';
 import { PracticePlayer } from '../components/PracticePlayer';
 import { useApp } from '../state';
+import { tr } from '../../i18n';
 
 type Stage = 'find' | 'sequence' | 'rhythm' | 'summary';
 type Collected = Omit<AssessmentInput, 'kind' | 'experience'>;
 
 const STAGES: Array<{ id: Stage; label: string }> = [
-  { id: 'find', label: '1 · Trova i tasti' },
-  { id: 'sequence', label: '2 · Imita la sequenza' },
-  { id: 'rhythm', label: '3 · Segui il battito' },
-  { id: 'summary', label: 'Esito' },
+  { id: 'find', label: tr('1 · Trova i tasti') },
+  { id: 'sequence', label: tr('2 · Imita la sequenza') },
+  { id: 'rhythm', label: tr('3 · Segui il battito') },
+  { id: 'summary', label: tr('Esito') },
 ];
 
 /**
@@ -57,13 +58,13 @@ export function Assessment() {
   const onSequence = (r: AttemptResult) => {
     setData((d) => ({ ...d, sequenceCorrect: r.correctNotes, sequenceTotal: r.expectedNotes, sequenceWrong: r.wrongNotes }));
     setStageDone(true);
-    void recordAttempt('assessment', 'assessment/sequence', 'Valutazione: imita la sequenza', r);
+    void recordAttempt('assessment', 'assessment/sequence', tr('Valutazione: imita la sequenza'), r);
   };
 
   const onRhythm = (r: AttemptResult) => {
     setData((d) => ({ ...d, rhythmOnTime: r.onTime, rhythmTotal: r.expectedNotes }));
     setStageDone(true);
-    void recordAttempt('assessment', 'assessment/rhythm', 'Valutazione: segui il battito', r);
+    void recordAttempt('assessment', 'assessment/rhythm', tr('Valutazione: segui il battito'), r);
   };
 
   const unitTitle = outcome ? UNITS.find((u) => u.unit === outcome.suggestedUnit)?.title : null;
@@ -71,18 +72,18 @@ export function Assessment() {
   return (
     <div className="stack">
       <div className="spread">
-        <h1>Valutazione iniziale</h1>
+        <h1>{tr('Valutazione iniziale')}</h1>
         {stage !== 'summary' && (
           <button
             type="button"
             className="btn ghost"
             onClick={() => void conclude({ kind: 'zero', experience: profile.experience })}
           >
-            Interrompi e parto da zero
+            {tr('Interrompi e parto da zero')}
           </button>
         )}
       </div>
-      <ol className="stepper" aria-label="Prove della valutazione">
+      <ol className="stepper" aria-label={tr('Prove della valutazione')}>
         {STAGES.map((s, i) => (
           <li
             key={s.id}
@@ -96,9 +97,9 @@ export function Assessment() {
 
       {stage === 'find' && (
         <div className="card">
-          <h2>Trova i tasti</h2>
+          <h2>{tr('Trova i tasti')}</h2>
           <p className="muted">
-            Ti chiedo alcuni tasti, uno alla volta. Se non lo sai va benissimo: è proprio ciò che serve sapere.
+            {tr('Ti chiedo alcuni tasti, uno alla volta. Se non lo sai va benissimo: è proprio ciò che serve sapere.')}
           </p>
           <FindQuiz
             targets={ASSESSMENT_FIND}
@@ -110,7 +111,7 @@ export function Assessment() {
           />
           <p>
             <button type="button" className="btn ghost" onClick={() => go('sequence')}>
-              Salta questa prova
+              {tr('Salta questa prova')}
             </button>
           </p>
         </div>
@@ -118,21 +119,20 @@ export function Assessment() {
 
       {stage === 'sequence' && (
         <div className="card">
-          <h2>Imita la sequenza</h2>
+          <h2>{tr('Imita la sequenza')}</h2>
           <p className="muted">
-            Premi «Ascolta», poi suona le stesse note seguendo i tasti evidenziati. Il cursore aspetta te: qui il ritmo
-            non conta.
+            {tr('Premi «Ascolta», poi suona le stesse note seguendo i tasti evidenziati. Il cursore aspetta te: qui il ritmo non conta.')}
           </p>
           <PracticePlayer
             score={sequenceScore}
-            title="Imita la sequenza"
+            title={tr('Imita la sequenza')}
             lockMode
             initial={{ mode: 'wait', view: 'keys', labels: 'names' }}
             onResult={onSequence}
           />
           <div className="row">
             <button type="button" className={stageDone ? 'btn primary' : 'btn ghost'} onClick={() => go('rhythm')}>
-              {stageDone ? 'Avanti' : 'Salta questa prova'}
+              {stageDone ? tr('Avanti') : tr('Salta questa prova')}
             </button>
           </div>
         </div>
@@ -140,14 +140,13 @@ export function Assessment() {
 
       {stage === 'rhythm' && (
         <div className="card">
-          <h2>Segui il battito</h2>
+          <h2>{tr('Segui il battito')}</h2>
           <p className="muted">
-            Premi «Avvia», ascolta il conteggio e poi premi un tasto qualsiasi a ogni clic, per otto battiti. Conta solo
-            il momento in cui premi.
+            {tr('Premi «Avvia», ascolta il conteggio e poi premi un tasto qualsiasi a ogni clic, per otto battiti. Conta solo il momento in cui premi.')}
           </p>
           <PracticePlayer
             score={rhythmScore}
-            title="Segui il battito"
+            title={tr('Segui il battito')}
             lockMode
             anyPitch
             allowScore={false}
@@ -156,7 +155,7 @@ export function Assessment() {
           />
           <div className="row">
             <button type="button" className={stageDone ? 'btn primary' : 'btn ghost'} onClick={() => go('summary')}>
-              {stageDone ? 'Vedi l’esito' : 'Salta questa prova'}
+              {stageDone ? tr('Vedi l’esito') : tr('Salta questa prova')}
             </button>
           </div>
         </div>
@@ -164,31 +163,27 @@ export function Assessment() {
 
       {stage === 'summary' && outcome && (
         <div className="card accent">
-          <h2>
-            Punto di partenza proposto: unità {outcome.suggestedUnit}
-            {unitTitle ? ` · ${unitTitle}` : ''}
-          </h2>
+          <h2>{tr('Punto di partenza proposto: unità {0}{1}', outcome.suggestedUnit, unitTitle ? ` · ${unitTitle}` : '')}</h2>
           <p>{outcome.reason}</p>
           <ul className="stat-list">
             <li>
-              <b>{outcome.keysAsked ? `${outcome.keysFound ?? 0} su ${outcome.keysAsked}` : '—'}</b>
-              Tasti trovati
+              <b>{outcome.keysAsked ? tr('{0} su {1}', outcome.keysFound ?? 0, outcome.keysAsked) : '—'}</b>
+              {tr('Tasti trovati')}
             </li>
             <li>
-              <b>{outcome.sequenceTotal ? `${outcome.sequenceCorrect ?? 0} su ${outcome.sequenceTotal}` : '—'}</b>
-              Note della sequenza
+              <b>{outcome.sequenceTotal ? tr('{0} su {1}', outcome.sequenceCorrect ?? 0, outcome.sequenceTotal) : '—'}</b>
+              {tr('Note della sequenza')}
             </li>
             <li>
-              <b>{outcome.rhythmTotal ? `${outcome.rhythmOnTime ?? 0} su ${outcome.rhythmTotal}` : '—'}</b>
-              Tocchi a tempo
+              <b>{outcome.rhythmTotal ? tr('{0} su {1}', outcome.rhythmOnTime ?? 0, outcome.rhythmTotal) : '—'}</b>
+              {tr('Tocchi a tempo')}
             </li>
           </ul>
           <p className="small muted">
-            «—» indica una prova saltata. Dita e postura non sono state valutate: l'app riceve solo quali tasti premi e
-            quando. Puoi cambiare l'unità di partenza in ogni momento dalle Impostazioni.
+            {tr('«—» indica una prova saltata. Dita e postura non sono state valutate: l\'app riceve solo quali tasti premi e quando. Puoi cambiare l\'unità di partenza in ogni momento dalle Impostazioni.')}
           </p>
           <button type="button" className="btn primary" onClick={() => navigate({ name: 'dashboard' })}>
-            Vai alla tua prossima lezione
+            {tr('Vai alla tua prossima lezione')}
           </button>
         </div>
       )}

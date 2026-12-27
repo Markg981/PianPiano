@@ -1,4 +1,5 @@
 import { SESSION_DEFAULTS } from '../config';
+import { localeInfo, tr } from '../i18n';
 import type { AttemptResult } from '../engine/types';
 import { newId } from '../instruments/profile';
 import { openPianoDb, type PianoDatabase } from './db';
@@ -13,6 +14,7 @@ import type {
   LearnerProfile,
   LessonProgress,
   PieceProgress,
+  Recording,
 } from './types';
 
 export interface NewProfileInput {
@@ -25,18 +27,20 @@ export interface NewProfileInput {
 
 /** Quanti tentativi conservare per profilo: i più vecchi vengono eliminati. */
 export const MAX_ATTEMPTS_PER_PROFILE = 400;
+export const MAX_RECORDINGS_PER_PROFILE = 100;
 
 export function createProfile(input: NewProfileInput, now = Date.now()): LearnerProfile {
   const name = input.name.trim();
   return {
     id: newId('pro'),
-    name: name || 'Allievo',
+    name: name || tr('Allievo'),
     ageBand: input.ageBand,
     experience: input.experience,
     goal: input.goal,
     minutesPerSession: input.minutesPerSession ?? SESSION_DEFAULTS[input.ageBand],
     startUnit: 0,
-    naming: 'it',
+    // «Do Re Mi» o lettere, secondo l'uso della lingua scelta; si cambia dalle Impostazioni.
+    naming: localeInfo().naming,
     prefs: { view: 'both', labels: 'names', showFingering: true, metronome: true, keySound: false },
     activeInstrumentId: null,
     assessment: null,
@@ -81,11 +85,11 @@ export class Repository {
   /** Elimina il profilo e tutti i dati che gli appartengono, in un'unica transazione. */
   async deleteProfile(id: string): Promise<void> {
     const tx = this.db.transaction(
-      ['profiles', 'instruments', 'lessonProgress', 'pieceProgress', 'attempts', 'importedPieces', 'meta'],
+      ['profiles', 'instruments', 'lessonProgress', 'pieceProgress', 'attempts', 'importedPieces', 'recordings', 'meta'],
       'readwrite',
     );
     await tx.objectStore('profiles').delete(id);
-    for (const store of ['instruments', 'lessonProgress', 'pieceProgress', 'attempts', 'importedPieces'] as const) {
+    for (const store of ['instruments', 'lessonProgress', 'pieceProgress', 'attempts', 'importedPieces', 'recordings'] as const) {
       const index = tx.objectStore(store).index('byProfile');
       let cursor = await index.openCursor(id);
       while (cursor) {
@@ -218,6 +222,26 @@ export class Repository {
     await tx.done;
   }
 
+  /* ---- registrazioni ---- */
+
+  async listRecordings(profileId: string): Promise<Recording[]> {
+    const all = await this.db.getAllFromIndex('recordings', 'byProfile', profileId);
+    return all.sort((a, b) => b.at - a.at);
+  }
+
+  /** Salva e, oltre il limite, elimina le registrazioni più vecchie. */
+  async saveRecording(recording: Recording): Promise<void> {
+    await this.db.put('recordings', recording);
+    for (const old of (await this.listRecordings(recording.profileId)).slice(MAX_RECORDINGS_PER_PROFILE)) {
+      await this.db.delete('recordings', old.id);
+    }
+  }
+
+  async deleteRecording(profileId: string, id: string): Promise<void> {
+    const found = await this.db.get('recordings', id);
+    if (found && found.profileId === profileId) await this.db.delete('recordings', id);
+  }
+
   /* ---- varie ---- */
 
   async getMeta<T>(key: string): Promise<T | undefined> {
@@ -236,16 +260,18 @@ export class Repository {
     pieceProgress: PieceProgress[];
     attempts: AttemptRecord[];
     importedPieces: ImportedPiece[];
+    recordings: Recording[];
   }> {
-    const [profiles, instruments, lessonProgress, pieceProgress, attempts, importedPieces] = await Promise.all([
+    const [profiles, instruments, lessonProgress, pieceProgress, attempts, importedPieces, recordings] = await Promise.all([
       this.db.getAll('profiles'),
       this.db.getAll('instruments'),
       this.db.getAll('lessonProgress'),
       this.db.getAll('pieceProgress'),
       this.db.getAll('attempts'),
       this.db.getAll('importedPieces'),
+      this.db.getAll('recordings'),
     ]);
-    return { profiles, instruments, lessonProgress, pieceProgress, attempts, importedPieces };
+    return { profiles, instruments, lessonProgress, pieceProgress, attempts, importedPieces, recordings };
   }
 
   /**
@@ -260,10 +286,12 @@ export class Repository {
       pieceProgress: PieceProgress[];
       attempts: AttemptRecord[];
       importedPieces: ImportedPiece[];
+      /** Assente nei file esportati prima delle registrazioni. */
+      recordings?: Recording[];
     },
     replace: boolean,
   ): Promise<void> {
-    const stores = ['profiles', 'instruments', 'lessonProgress', 'pieceProgress', 'attempts', 'importedPieces'] as const;
+    const stores = ['profiles', 'instruments', 'lessonProgress', 'pieceProgress', 'attempts', 'importedPieces', 'recordings'] as const;
     const tx = this.db.transaction([...stores, 'meta'], 'readwrite');
     if (replace) {
       for (const s of stores) await tx.objectStore(s).clear();
@@ -275,6 +303,7 @@ export class Repository {
     for (const p of data.pieceProgress) await tx.objectStore('pieceProgress').put(p);
     for (const a of data.attempts) await tx.objectStore('attempts').put(a);
     for (const p of data.importedPieces) await tx.objectStore('importedPieces').put(p);
+    for (const r of data.recordings ?? []) await tx.objectStore('recordings').put(r);
     await tx.done;
   }
 }

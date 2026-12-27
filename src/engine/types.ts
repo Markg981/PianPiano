@@ -1,5 +1,6 @@
 import type { HandSelection } from '../music/model';
 import type { MeasureLoop } from '../music/timeline';
+import type { TouchReport } from './touch';
 
 /** Orologio in millisecondi. In produzione è `performance.now()`, nei test è simulato. */
 export interface Clock {
@@ -94,5 +95,12 @@ export interface AttemptResult {
   view: GuideView;
   /** true se almeno una nota è arrivata dalla tastiera virtuale (modalità demo). */
   demo: boolean;
+  /** Aiuti visibili durante il tentativo: 0 = tutti, 3 = nessuno. */
+  aid?: 0 | 1 | 2 | 3;
   transposedBy: number;
+  /**
+   * Legato e staccato, dove lo spartito li chiede: presente solo se tutte le note sono arrivate
+   * da una tastiera collegata via cavo e i passaggi misurati sono abbastanza.
+   */
+  touch?: TouchReport;
 }

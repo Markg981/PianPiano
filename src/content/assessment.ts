@@ -2,6 +2,7 @@ import { ASSESSMENT_CONFIG } from '../config';
 import type { AssessmentOutcome, Experience } from '../storage/types';
 import type { PieceSpec } from './dsl';
 import type { FindTarget } from './lessons';
+import { tr } from '../i18n';
 
 /**
  * Valutazione iniziale facoltativa (2–5 minuti): trovare alcuni tasti, imitare una
@@ -13,20 +14,20 @@ import type { FindTarget } from './lessons';
  */
 
 export const ASSESSMENT_FIND: FindTarget[] = [
-  { prompt: 'Suona un Do qualsiasi', accept: { pcs: [0] }, hint: 'Il Do è il bianco subito a sinistra di un gruppo di due neri.' },
-  { prompt: 'Suona il Do centrale', accept: { midi: 60 }, hint: 'È il Do più vicino al centro della tastiera.' },
-  { prompt: 'Suona un tasto nero di un gruppo di tre', accept: { pcs: [6, 8, 10] }, hint: 'Cerca tre neri vicini.' },
-  { prompt: 'Suona un Sol', accept: { pcs: [7] }, hint: 'Il bianco tra il primo e il secondo nero del gruppo di tre.' },
+  { prompt: tr('Suona un Do qualsiasi'), accept: { pcs: [0] }, hint: tr('Il Do è il bianco subito a sinistra di un gruppo di due neri.') },
+  { prompt: tr('Suona il Do centrale'), accept: { midi: 60 }, hint: tr('È il Do più vicino al centro della tastiera.') },
+  { prompt: tr('Suona un tasto nero di un gruppo di tre'), accept: { pcs: [6, 8, 10] }, hint: tr('Cerca tre neri vicini.') },
+  { prompt: tr('Suona un Sol'), accept: { pcs: [7] }, hint: tr('Il bianco tra il primo e il secondo nero del gruppo di tre.') },
 ];
 
 export const ASSESSMENT_SEQUENCE: PieceSpec = {
-  title: 'Imita la sequenza',
+  title: tr('Imita la sequenza'),
   tempo: 72,
   rh: 'C4:q D4:q E4:q D4:q | C4:w',
 };
 
 export const ASSESSMENT_RHYTHM: PieceSpec = {
-  title: 'Otto battiti',
+  title: tr('Otto battiti'),
   tempo: 80,
   rh: 'C4:q C4:q C4:q C4:q | C4:q C4:q C4:q C4:q',
 };
@@ -66,7 +67,7 @@ export function evaluateAssessment(
       kind: 'zero',
       ...EMPTY,
       suggestedUnit: 1,
-      reason: 'Hai scelto di partire da zero: cominciamo dall’orientamento sulla tastiera.',
+      reason: tr('Hai scelto di partire da zero: cominciamo dall’orientamento sulla tastiera.'),
     };
   }
   if (input.kind === 'skipped') {
@@ -76,7 +77,7 @@ export function evaluateAssessment(
       kind: 'skipped',
       ...EMPTY,
       suggestedUnit: unit,
-      reason: `Partenza dall’unità ${unit} in base a quanto hai dichiarato; puoi cambiarla quando vuoi.`,
+      reason: tr('Partenza dall’unità {0} in base a quanto hai dichiarato; puoi cambiarla quando vuoi.', unit),
     };
   }
 
@@ -96,18 +97,18 @@ export function evaluateAssessment(
   let reason: string;
   if (keysRatio < cfg.keysOkRatio) {
     suggestedUnit = 1;
-    reason = `Hai trovato ${keysFound} tasti su ${keysAsked}: partiamo dall’orientamento sulla tastiera.`;
+    reason = tr('Hai trovato {0} tasti su {1}: partiamo dall’orientamento sulla tastiera.', keysFound, keysAsked);
   } else if (!sequenceDone || sequenceWrong > cfg.sequenceMaxWrong) {
     suggestedUnit = 2;
     reason = sequenceDone
-      ? `Trovi bene i tasti; nella sequenza ci sono state ${sequenceWrong} note sbagliate: partiamo dalla posizione della mano.`
-      : 'Trovi bene i tasti; la sequenza non è stata completata: partiamo dalla posizione della mano.';
+      ? tr('Trovi bene i tasti; nella sequenza ci sono state {0} note sbagliate: partiamo dalla posizione della mano.', sequenceWrong)
+      : tr('Trovi bene i tasti; la sequenza non è stata completata: partiamo dalla posizione della mano.');
   } else if (rhythmRatio < cfg.rhythmOkRatio) {
     suggestedUnit = 3;
-    reason = `Tasti e sequenza vanno bene; ${rhythmOnTime} attacchi su ${rhythmTotal} erano a tempo: partiamo dalle prime sequenze e arriviamo presto al ritmo.`;
+    reason = tr('Tasti e sequenza vanno bene; {0} attacchi su {1} erano a tempo: partiamo dalle prime sequenze e arriviamo presto al ritmo.', rhythmOnTime, rhythmTotal);
   } else {
     suggestedUnit = 4;
-    reason = 'Tasti, sequenza e battito sono sicuri: partiamo dalla lettura delle note.';
+    reason = tr('Tasti, sequenza e battito sono sicuri: partiamo dalla lettura delle note.');
   }
 
   return {

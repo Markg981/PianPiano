@@ -1,24 +1,27 @@
 import { LESSONS, UNITS } from '../../content/lessons';
 import type { HandSelection } from '../../music/model';
 import type { AttemptRecord } from '../../storage/types';
+import { MilestonesCard } from '../components/Milestones';
 import { formatDate, HANDS_LABELS, MODE_LABELS, plural, VIEW_LABELS } from '../labels';
 import { useApp } from '../state';
+import { tr } from '../../i18n';
 
 const RECENT_LIMIT = 20;
 
 const KIND_LABELS: Record<AttemptRecord['targetKind'], string> = {
-  piece: 'Brano',
-  lesson: 'Lezione',
-  assessment: 'Valutazione',
+  training: tr('Allenamento'),
+  piece: tr('Brano'),
+  lesson: tr('Lezione'),
+  assessment: tr('Valutazione'),
 };
 
 /** Come si è chiuso il tentativo, quando non è stato percorso per intero. */
 function endingNote(r: AttemptRecord['result']): string {
   if (r.completed) return '';
   if (r.passes > 0 && r.startMeasureNumber !== undefined) {
-    return ` · dalla battuta ${r.startMeasureNumber} alla fine`;
+    return tr(' · dalla battuta {0} alla fine', r.startMeasureNumber);
   }
-  return ' · interrotto';
+  return tr(' · interrotto');
 }
 
 /**
@@ -33,9 +36,9 @@ function handsLabel(hands: HandSelection, twoHands: boolean): string | null {
 function attemptSummary(a: AttemptRecord): string {
   const r = a.result;
   if (r.mode === 'wait') {
-    return `${r.correctNotes} di ${r.expectedNotes} note trovate · ${plural(r.wrongNotes, 'tasto sbagliato', 'tasti sbagliati')}${endingNote(r)}`;
+    return tr('{0} di {1} note trovate · {2}{3}', r.correctNotes, r.expectedNotes, plural(r.wrongNotes, tr('tasto sbagliato'), tr('tasti sbagliati')), endingNote(r));
   }
-  return `${r.correctNotes} di ${r.expectedNotes} note giuste · a tempo ${r.onTime}, in anticipo ${r.early}, in ritardo ${r.late} · saltate ${r.missed} · in più ${r.wrongNotes}${endingNote(r)}`;
+  return tr('{0} di {1} note giuste · a tempo {2}, in anticipo {3}, in ritardo {4} · saltate {5} · in più {6}{7}', r.correctNotes, r.expectedNotes, r.onTime, r.early, r.late, r.missed, r.wrongNotes, endingNote(r));
 }
 
 export function Progress() {
@@ -51,74 +54,71 @@ export function Progress() {
 
   return (
     <div className="stack">
-      <h1>Progressi</h1>
+      <h1>{tr('Progressi')}</h1>
 
       <section className="card" aria-labelledby="prog-summary">
-        <h2 id="prog-summary">In breve</h2>
+        <h2 id="prog-summary">{tr('In breve')}</h2>
         <ul className="stat-list">
           <li>
-            <b>
-              {completed.size} di {LESSONS.length}
-            </b>
-            Lezioni completate{started > 0 ? ` (${started} iniziate)` : ''}
+            <b>{tr('{0} di {1}', completed.size, LESSONS.length)}</b>
+            {tr('Lezioni completate')}{started > 0 ? tr(' ({0} iniziate)', started) : ''}
           </li>
           <li>
             <b>{pieces.length}</b>
-            Brani provati
+            {tr('Brani provati')}
           </li>
           <li>
             <b>{attempts.length}</b>
-            Tentativi registrati
+            {tr('Tentativi registrati')}
           </li>
           <li>
-            <b>{minutes < 1 ? 'meno di 1 minuto' : plural(minutes, 'minuto', 'minuti')}</b>
-            Tempo suonato in questi tentativi
+            <b>{minutes < 1 ? tr('meno di 1 minuto') : plural(minutes, tr('minuto'), tr('minuti'))}</b>
+            {tr('Tempo suonato in questi tentativi')}
           </li>
         </ul>
         <p className="small muted">
-          Rallentare, usare gli aiuti o ripetere un passaggio non abbassa nessun punteggio: qui trovi solo ciò che hai
-          fatto.
+          {tr('Rallentare, usare gli aiuti o ripetere un passaggio non abbassa nessun punteggio: qui trovi solo ciò che hai fatto.')}
         </p>
       </section>
 
+      <MilestonesCard />
+
       <section className="card" aria-labelledby="prog-lessons">
-        <h2 id="prog-lessons">Lezioni per unità</h2>
+        <h2 id="prog-lessons">{tr('Lezioni per unità')}</h2>
         <ul className="list">
           {UNITS.map((u) => {
             const inUnit = LESSONS.filter((l) => l.unit === u.unit);
             const done = inUnit.filter((l) => completed.has(l.id)).length;
             return (
               <li key={u.unit} className="spread">
+                <span>{tr('Unità {0} · {1}', u.unit, u.title)}</span>
                 <span>
-                  Unità {u.unit} · {u.title}
-                </span>
-                <span>
-                  <progress value={done} max={inUnit.length} aria-label={`Unità ${u.unit}: lezioni completate`} />{' '}
-                  {done} di {inUnit.length}
+                  <progress value={done} max={inUnit.length} aria-label={tr('Unità {0}: lezioni completate', u.unit)} />{' '}
+                  {tr('{0} di {1}', done, inUnit.length)}
                 </span>
               </li>
             );
           })}
         </ul>
         <button type="button" className="btn ghost" onClick={() => navigate({ name: 'lessons' })}>
-          Vai alle lezioni
+          {tr('Vai alle lezioni')}
         </button>
       </section>
 
       <section className="card" aria-labelledby="prog-pieces">
-        <h2 id="prog-pieces">Brani</h2>
+        <h2 id="prog-pieces">{tr('Brani')}</h2>
         {pieces.length === 0 ? (
-          <p className="muted">Non hai ancora provato nessun brano.</p>
+          <p className="muted">{tr('Non hai ancora provato nessun brano.')}</p>
         ) : (
           <table className="data">
             <thead>
               <tr>
-                <th scope="col">Brano</th>
-                <th scope="col">Tentativi</th>
-                <th scope="col">Completato</th>
-                <th scope="col">Ultimo tempo</th>
-                <th scope="col">Guida usata</th>
-                <th scope="col">Ultima volta</th>
+                <th scope="col">{tr('Brano')}</th>
+                <th scope="col">{tr('Tentativi')}</th>
+                <th scope="col">{tr('Completato')}</th>
+                <th scope="col">{tr('Ultimo tempo')}</th>
+                <th scope="col">{tr('Guida usata')}</th>
+                <th scope="col">{tr('Ultima volta')}</th>
               </tr>
             </thead>
             <tbody>
@@ -126,8 +126,8 @@ export function Progress() {
                 const piece = library.find((x) => x.id === p.pieceId);
                 const lastHands = p.lastHands ? handsLabel(p.lastHands, piece?.twoHands ?? false) : null;
                 const done = [
-                  p.completedWait ? '«Aspetta che suoni»' : null,
-                  p.completedTimed ? '«A tempo»' : null,
+                  p.completedWait ? tr('«Aspetta che suoni»') : null,
+                  p.completedTimed ? tr('«A tempo»') : null,
                 ].filter(Boolean);
                 return (
                   <tr key={p.pieceId}>
@@ -141,19 +141,16 @@ export function Progress() {
                           {piece.title}
                         </button>
                       ) : (
-                        <span className="muted">Brano non più disponibile</span>
+                        <span className="muted">{tr('Brano non più disponibile')}</span>
                       )}
                     </td>
                     <td>{p.attempts}</td>
                     <td>
-                      {done.length > 0 ? `✓ ${done.join(' e ')}` : 'Non ancora per intero'}
+                      {done.length === 2 ? tr('✓ {0} e {1}', done[0] ?? '', done[1] ?? '') : done.length === 1 ? `✓ ${done[0]}` : tr('Non ancora per intero')}
                       {p.bestCorrectRatio !== null && (
                         <>
                           <br />
-                          <span className="small muted">
-                            Migliore esecuzione a tempo: {Math.round(p.bestCorrectRatio * 100)}% delle note previste
-                            suonate giuste
-                          </span>
+                          <span className="small muted">{tr('Migliore esecuzione a tempo: {0}% delle note previste suonate giuste', Math.round(p.bestCorrectRatio * 100))}</span>
                         </>
                       )}
                     </td>
@@ -172,20 +169,21 @@ export function Progress() {
       </section>
 
       <section className="card" aria-labelledby="prog-recent">
-        <h2 id="prog-recent">Risultati recenti</h2>
+        <h2 id="prog-recent">{tr('Risultati recenti')}</h2>
         {recent.length === 0 ? (
-          <p className="muted">Qui compariranno gli ultimi tentativi, con ciò che è stato misurato.</p>
+          <p className="muted">{tr('Qui compariranno gli ultimi tentativi, con ciò che è stato misurato.')}</p>
         ) : (
           <ul className="list">
             {recent.map((a) => {
               const name = instrumentName(a.instrumentId);
-              const twoHands =
-                a.targetKind === 'piece' ? (library.find((x) => x.id === a.targetId)?.twoHands ?? false) : false;
+              // Il titolo salvato è nella lingua di quel giorno: per i brani si mostra quello di adesso.
+              const piece = a.targetKind === 'piece' ? library.find((x) => x.id === a.targetId) : undefined;
+              const twoHands = piece?.twoHands ?? false;
               const hands = handsLabel(a.result.hands, twoHands);
               return (
                 <li key={a.id}>
                   <div className="spread">
-                    <b>{a.title}</b>
+                    <b>{piece?.title ?? a.title}</b>
                     <span className="small muted">{formatDate(a.at)}</span>
                   </div>
                   <div className="row small">
@@ -193,10 +191,10 @@ export function Progress() {
                     <span className="chip">{MODE_LABELS[a.result.mode]}</span>
                     <span className="chip">♩ = {a.result.bpm}</span>
                     {hands && <span className="chip">{hands}</span>}
-                    {a.result.loop && <span className="chip">In loop</span>}
-                    {a.result.transposedBy !== 0 && <span className="chip">Trasposto</span>}
+                    {a.result.loop && <span className="chip">{tr('In loop')}</span>}
+                    {a.result.transposedBy !== 0 && <span className="chip">{tr('Trasposto')}</span>}
                     {a.result.demo ? (
-                      <span className="chip warn">Demo (senza tastiera MIDI)</span>
+                      <span className="chip warn">{tr('Demo (senza tastiera MIDI)')}</span>
                     ) : (
                       name && <span className="chip">{name}</span>
                     )}
@@ -210,13 +208,12 @@ export function Progress() {
       </section>
 
       <section className="card" aria-labelledby="prog-limits">
-        <h2 id="prog-limits">Cosa viene misurato e cosa no</h2>
+        <h2 id="prog-limits">{tr('Cosa viene misurato e cosa no')}</h2>
         <p>
-          <b>Misurato:</b> quali tasti premi (numero MIDI) e, in modalità «A tempo», quando li premi rispetto al battito.
+          <b>{tr('Misurato:')}</b> {tr('quali tasti premi (numero MIDI) e, in modalità «A tempo», quando li premi rispetto al battito.')}
         </p>
         <p>
-          <b>Non misurato:</b> dinamica, legato, uso del pedale, diteggiatura e postura. Dal segnale MIDI l’app non può
-          sapere con quale dito suoni: i consigli sulle dita sono indicazioni, non una valutazione.
+          <b>{tr('Non misurato:')}</b> {tr('dinamica, legato, uso del pedale, diteggiatura e postura. Dal segnale MIDI l’app non può sapere con quale dito suoni: i consigli sulle dita sono indicazioni, non una valutazione.')}
         </p>
       </section>
     </div>

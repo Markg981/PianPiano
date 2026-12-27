@@ -1,15 +1,17 @@
 import { IMPORT_LIMITS } from '../../config';
-import type { Hand, KeyInfo, Measure, Score, ScoreIssue, ScoreNote, StaffInfo } from '../model';
+import type { Hand, KeyInfo, Measure, Score, ScoreIssue, StaffInfo } from '../model';
 import { snap } from '../model';
 import { ImportError } from '../musicxml/parse';
-import { spellMidi } from '../pitch';
+import { estimateKey, notate, splitHands, type RawNote } from './notate';
+import { simplifiedIssue, simplifyHands, type Version } from '../simplify';
+import { tr } from '../../i18n';
 
 /**
  * Lettura di Standard MIDI File (.mid) per la pratica con la tastiera guidata.
  *
  * Un file MIDI contiene eventi, non notazione: non ci sono voci, legature, pause scritte
- * né indicazione delle mani. Per questo dai file MIDI non si ricava uno spartito: si
- * sceglie quali tracce suonare e con quale mano, e ci si esercita con i tasti illuminati.
+ * né indicazione delle mani. Lo spartito è quindi una trascrizione ricavata dagli eventi
+ * (vedi `notate.ts`) e viene sempre dichiarato come tale.
  */
 
 export interface MidiTrackNote {
@@ -53,7 +55,7 @@ class Reader {
   }
 
   u8(): number {
-    if (this.pos >= this.end) throw new ImportError('invalid-midi', 'Il file MIDI è troncato o danneggiato.');
+    if (this.pos >= this.end) throw new ImportError('invalid-midi', tr('Il file MIDI è troncato o danneggiato.'));
     return this.bytes[this.pos++];
   }
 
@@ -72,11 +74,11 @@ class Reader {
       value = (value << 7) | (b & 0x7f);
       if ((b & 0x80) === 0) return value;
     }
-    throw new ImportError('invalid-midi', 'Il file MIDI contiene una durata non valida.');
+    throw new ImportError('invalid-midi', tr('Il file MIDI contiene una durata non valida.'));
   }
 
   skip(n: number): void {
-    if (this.pos + n > this.end) throw new ImportError('invalid-midi', 'Il file MIDI è troncato o danneggiato.');
+    if (this.pos + n > this.end) throw new ImportError('invalid-midi', tr('Il file MIDI è troncato o danneggiato.'));
     this.pos += n;
   }
 
@@ -87,28 +89,28 @@ class Reader {
 
 export function parseMidiFile(bytes: Uint8Array): ParsedMidi {
   if (bytes.length > IMPORT_LIMITS.maxFileBytes) {
-    throw new ImportError('too-large', 'Il file è troppo grande per essere importato (massimo 2 MB).');
+    throw new ImportError('too-large', tr('Il file è troppo grande per essere importato (massimo 2 MB).'));
   }
   if (bytes.length < 14 || String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) !== 'MThd') {
-    throw new ImportError('invalid-midi', 'Il file non è un file MIDI standard (manca l’intestazione MThd).');
+    throw new ImportError('invalid-midi', tr('Il file non è un file MIDI standard (manca l’intestazione MThd).'));
   }
   const r = new Reader(bytes);
   r.tag();
   const headerLen = r.u32();
-  if (headerLen < 6) throw new ImportError('invalid-midi', 'Intestazione MIDI non valida.');
+  if (headerLen < 6) throw new ImportError('invalid-midi', tr('Intestazione MIDI non valida.'));
   const format = r.u16();
   const trackCount = r.u16();
   const division = r.u16();
   r.skip(headerLen - 6);
-  if (format > 2) throw new ImportError('invalid-midi', `Formato MIDI ${format} non riconosciuto.`);
+  if (format > 2) throw new ImportError('invalid-midi', tr('Formato MIDI {0} non riconosciuto.', format));
   if (format === 2) {
-    throw new ImportError('invalid-midi', 'I file MIDI di formato 2 (sequenze indipendenti) non sono supportati.');
+    throw new ImportError('invalid-midi', tr('I file MIDI di formato 2 (sequenze indipendenti) non sono supportati.'));
   }
   if (division & 0x8000) {
-    throw new ImportError('invalid-midi', 'I file MIDI con divisione del tempo SMPTE non sono supportati.');
+    throw new ImportError('invalid-midi', tr('I file MIDI con divisione del tempo SMPTE non sono supportati.'));
   }
   const ppq = division;
-  if (ppq <= 0) throw new ImportError('invalid-midi', 'Il file MIDI ha una risoluzione non valida.');
+  if (ppq <= 0) throw new ImportError('invalid-midi', tr('Il file MIDI ha una risoluzione non valida.'));
 
   const tracks: MidiTrackInfo[] = [];
   const tempos: Array<{ tick: number; bpm: number }> = [];
@@ -125,8 +127,8 @@ export function parseMidiFile(bytes: Uint8Array): ParsedMidi {
       r.skip(len);
       continue;
     }
-    const tr = new Reader(bytes, Math.min(bytes.length, r.pos + len));
-    tr.pos = r.pos;
+    const trk = new Reader(bytes, Math.min(bytes.length, r.pos + len));
+    trk.pos = r.pos;
     r.skip(Math.min(len, bytes.length - r.pos));
 
     let tick = 0;
@@ -148,26 +150,26 @@ export function parseMidiFile(bytes: Uint8Array): ParsedMidi {
       list.push({ midi, startTick, endTick: Math.max(endTick, startTick + 1), channel: channel + 1 });
       totalNotes++;
       if (totalNotes > IMPORT_LIMITS.maxNotes) {
-        throw new ImportError('too-complex', `Il file contiene più di ${IMPORT_LIMITS.maxNotes} note: è troppo complesso per l’importazione.`);
+        throw new ImportError('too-complex', tr('Il file contiene più di {0} note: è troppo complesso per l’importazione.', IMPORT_LIMITS.maxNotes));
       }
     };
 
-    while (!tr.eof) {
-      tick += tr.varlen();
-      let status = tr.u8();
+    while (!trk.eof) {
+      tick += trk.varlen();
+      let status = trk.u8();
       if (status < 0x80) {
-        if (running === 0) throw new ImportError('invalid-midi', 'Il file MIDI contiene dati fuori sequenza.');
-        tr.pos--;
+        if (running === 0) throw new ImportError('invalid-midi', tr('Il file MIDI contiene dati fuori sequenza.'));
+        trk.pos--;
         status = running;
       } else if (status < 0xf0) {
         running = status;
       }
 
       if (status === 0xff) {
-        const type = tr.u8();
-        const len2 = tr.varlen();
-        const start = tr.pos;
-        tr.skip(len2);
+        const type = trk.u8();
+        const len2 = trk.varlen();
+        const start = trk.pos;
+        trk.skip(len2);
         if (type === 0x03 && !name) {
           name = decodeText(bytes.subarray(start, start + len2));
         } else if (type === 0x51 && len2 === 3) {
@@ -184,17 +186,17 @@ export function parseMidiFile(bytes: Uint8Array): ParsedMidi {
         continue;
       }
       if (status === 0xf0 || status === 0xf7) {
-        tr.skip(tr.varlen());
+        trk.skip(trk.varlen());
         continue;
       }
       if (status >= 0xf0) {
-        throw new ImportError('invalid-midi', 'Il file MIDI contiene un evento non valido.');
+        throw new ImportError('invalid-midi', tr('Il file MIDI contiene un evento non valido.'));
       }
 
       const kind = status & 0xf0;
       const channel = status & 0x0f;
-      const d1 = tr.u8();
-      const d2 = kind === 0xc0 || kind === 0xd0 ? 0 : tr.u8();
+      const d1 = trk.u8();
+      const d2 = kind === 0xc0 || kind === 0xd0 ? 0 : trk.u8();
       if (kind === 0x90 && d2 > 0) {
         const k = channel * 128 + d1;
         const stack = open.get(k);
@@ -222,10 +224,10 @@ export function parseMidiFile(bytes: Uint8Array): ParsedMidi {
         high = Math.max(high, n.midi);
         sum += n.midi;
       }
-      const base = name || `Traccia ${t + 1}`;
+      const base = name || tr('Traccia {0}', t + 1);
       tracks.push({
         index: tracks.length,
-        name: channels.length > 1 ? `${base} (canale ${channel + 1})` : base,
+        name: channels.length > 1 ? tr('{0} (canale {1})', base, channel + 1) : base,
         channel: channel + 1,
         notes,
         low,
@@ -239,8 +241,8 @@ export function parseMidiFile(bytes: Uint8Array): ParsedMidi {
     throw new ImportError(
       'no-notes',
       percussionNotes > 0
-        ? 'Il file MIDI contiene solo percussioni: non ci sono note da suonare sulla tastiera.'
-        : 'Il file MIDI non contiene note.',
+        ? tr('Il file MIDI contiene solo percussioni: non ci sono note da suonare sulla tastiera.')
+        : tr('Il file MIDI non contiene note.'),
     );
   }
 
@@ -271,28 +273,104 @@ function decodeText(bytes: Uint8Array): string {
   return out.trim().slice(0, 60);
 }
 
-/** Griglia di quantizzazione: 1/24 di semiminima (terzine e sedicesimi cadono esatti). */
-const GRID = 24;
-
-function quantize(beats: number): number {
-  return snap(Math.round(beats * GRID) / GRID);
-}
-
 /**
- * Converte le tracce scelte in un brano praticabile con la tastiera guidata.
+ * Converte le tracce scelte in un brano con tastiera guidata e spartito trascritto.
  * `assignment` associa l'indice della traccia alla mano: la scelta è dell'utente.
+ * 'both' (solo con una traccia) divide le note tra le due mani.
  */
-export function midiToScore(parsed: ParsedMidi, assignment: Record<number, Hand>, title: string): Score {
+export function midiToScore(parsed: ParsedMidi, assignment: Record<number, Hand | 'both'>, title: string, version: Version = 'full'): Score {
   const chosen = parsed.tracks.filter((t) => assignment[t.index] !== undefined);
-  if (chosen.length === 0) throw new ImportError('no-notes', 'Scegli almeno una traccia da suonare.');
+  if (chosen.length === 0) throw new ImportError('no-notes', tr('Scegli almeno una traccia da suonare.'));
   if (chosen.length > IMPORT_LIMITS.maxMidiTracks) {
-    throw new ImportError('too-complex', `Puoi scegliere al massimo ${IMPORT_LIMITS.maxMidiTracks} tracce (una per mano).`);
+    throw new ImportError('too-complex', tr('Puoi scegliere al massimo {0} tracce (una per mano).', IMPORT_LIMITS.maxMidiTracks));
   }
   const hands = new Set(chosen.map((t) => assignment[t.index]));
   if (hands.size !== chosen.length) {
-    throw new ImportError('too-complex', 'Assegna una mano diversa a ciascuna traccia scelta.');
+    throw new ImportError('too-complex', tr('Assegna una mano diversa a ciascuna traccia scelta.'));
   }
 
+  if (hands.has('both') && chosen.length > 1) {
+    throw new ImportError('too-complex', tr('«Due mani» si può usare con una sola traccia: togli le altre.'));
+  }
+
+  const raw: RawNote[] = [];
+  for (const track of chosen) {
+    const list = track.notes.map((n, i) => ({
+      id: `m${track.index}-${i}`,
+      onset: n.startTick / parsed.ppq,
+      end: n.endTick / parsed.ppq,
+      midi: n.midi,
+    }));
+    const use = assignment[track.index];
+    raw.push(...(use === 'both' ? splitHands(list) : list.map((n) => ({ ...n, hand: use }))));
+  }
+  const split = hands.has('both');
+  const notes =
+    version === 'full'
+      ? raw
+      : simplifyHands(raw, {
+          version,
+          barLength: (parsed.timeSig.beats * 4) / parsed.timeSig.beatType,
+          bpm: parsed.tempoBpm,
+        });
+  const score = buildMidiScore(notes, {
+    title,
+    tempoBpm: parsed.tempoBpm,
+    timeSig: parsed.timeSig,
+    key: parsed.key ? { ...parsed.key, reliable: true } : null,
+  });
+  score.issues.push(...simplifiedIssue(version));
+  if (split) {
+    score.issues.push({
+      code: 'hands-split',
+      severity: 'info',
+      message: tr('Le note della traccia sono state divise tra le due mani in base all’altezza e alla posizione: è una proposta.'),
+    });
+  }
+  if (parsed.tempoChanges > 0) {
+    score.issues.push({
+      code: 'tempo-change',
+      severity: 'warning',
+      message: tr('Il file contiene cambi di tempo: viene usato solo il tempo iniziale.'),
+    });
+  }
+  if (parsed.timeSigChanges > 0) {
+    score.issues.push({
+      code: 'time-change',
+      severity: 'warning',
+      message: tr('Il file contiene cambi di metro: le battute sono calcolate con il metro iniziale e possono non coincidere con l’originale.'),
+    });
+  }
+  if (parsed.percussionNotes > 0) {
+    score.issues.push({ code: 'unpitched', severity: 'info', message: tr('Le percussioni (canale 10) sono state ignorate.') });
+  }
+  return score;
+}
+
+/** Brani MIDI importati prima che esistesse la trascrizione: si ricava lo spartito dalle stesse note. */
+export function upgradeMidiScore(score: Score): Score {
+  if (score.origin !== 'midi' || score.notated || score.notes.length === 0) return score;
+  const handOf = new Map(score.staves.map((s) => [s.staff, s.hand]));
+  const next = buildMidiScore(
+    score.notes
+      .filter((n) => !n.rest && n.midi !== undefined)
+      .map((n) => ({ id: n.id, onset: n.onset, end: n.onset + n.duration, midi: n.midi!, hand: handOf.get(n.staff) ?? 'R' })),
+    {
+      title: score.title,
+      tempoBpm: score.tempoBpm,
+      timeSig: score.measures[0].timeSig,
+      key: score.key.reliable ? score.key : null,
+    },
+  );
+  const seen = new Set([...next.issues.map((i) => i.code), 'midi-keys-only', 'midi-quantized']);
+  return { ...next, composer: score.composer, issues: [...next.issues, ...score.issues.filter((i) => !seen.has(i.code))] };
+}
+
+export function buildMidiScore(
+  raw: RawNote[],
+  info: { title: string; tempoBpm: number; timeSig: { beats: number; beatType: number }; key: KeyInfo | null },
+): Score {
+  const hands = new Set(raw.map((n) => n.hand));
   const both = hands.size === 2;
   const staves: StaffInfo[] = both
     ? [
@@ -310,92 +388,48 @@ export function midiToScore(parsed: ParsedMidi, assignment: Record<number, Hand>
       ];
   const staffOf = (hand: Hand) => (both ? (hand === 'R' ? 1 : 2) : 1);
 
-  const key: KeyInfo = parsed.key
-    ? { fifths: parsed.key.fifths, mode: parsed.key.mode, reliable: true }
-    : { fifths: 0, mode: 'major', reliable: false };
-  const preferFlats = key.fifths < 0;
-
-  const measureLength = snap((parsed.timeSig.beats * 4) / parsed.timeSig.beatType);
-  const raw: Array<{ onset: number; duration: number; midi: number; staff: number; id: string }> = [];
-  let lastEnd = 0;
-  for (const track of chosen) {
-    const staff = staffOf(assignment[track.index]);
-    track.notes.forEach((n, i) => {
-      const onset = quantize(n.startTick / parsed.ppq);
-      const end = Math.max(onset + 1 / GRID, quantize(n.endTick / parsed.ppq));
-      raw.push({ onset, duration: snap(end - onset), midi: n.midi, staff, id: `m${track.index}-${i}` });
-      lastEnd = Math.max(lastEnd, end);
-    });
-  }
-  raw.sort((a, b) => a.onset - b.onset || a.staff - b.staff || a.midi - b.midi);
-
-  const measureCount = Math.max(1, Math.ceil((lastEnd - 1e-6) / measureLength));
+  const key: KeyInfo = info.key ?? estimateKey(raw);
+  const measureLength = snap((info.timeSig.beats * 4) / info.timeSig.beatType);
+  const lastOnset = Math.max(...raw.map((n) => n.onset));
+  const lastEnd = Math.max(lastOnset + 0.125, ...raw.map((n) => n.end));
+  // La coda di una nota tenuta poco oltre la stanghetta non apre una battuta nuova.
+  const measureCount = Math.max(1, Math.floor((lastOnset + 0.06) / measureLength) + 1, Math.ceil((lastEnd - 0.13) / measureLength));
   if (measureCount > IMPORT_LIMITS.maxMeasures) {
-    throw new ImportError('too-complex', `Il brano supera le ${IMPORT_LIMITS.maxMeasures} battute: è troppo lungo per l’importazione.`);
+    throw new ImportError('too-complex', tr('Il brano supera le {0} battute: è troppo lungo per l’importazione.', IMPORT_LIMITS.maxMeasures));
   }
   const measures: Measure[] = [];
   for (let i = 0; i < measureCount; i++) {
-    measures.push({ index: i, number: i + 1, start: snap(i * measureLength), length: measureLength, timeSig: { ...parsed.timeSig } });
+    measures.push({ index: i, number: i + 1, start: snap(i * measureLength), length: measureLength, timeSig: { ...info.timeSig } });
   }
-
-  const notes: ScoreNote[] = raw.map((n) => ({
-    id: n.id,
-    partIndex: 0,
-    measureIndex: Math.min(measureCount - 1, Math.floor((n.onset + 1e-6) / measureLength)),
-    staff: n.staff,
-    voice: 1,
-    onset: n.onset,
-    duration: n.duration,
-    rest: false,
-    midi: n.midi,
-    pitch: spellMidi(n.midi, preferFlats),
-    tieStop: false,
-    tieStart: false,
-    soundingDuration: n.duration,
-    dots: 0,
-  }));
+  const { notes, error } = notate(raw, measures, info.timeSig, staffOf, key.fifths < 0);
 
   const issues: ScoreIssue[] = [
     {
-      code: 'midi-keys-only',
+      code: 'midi-transcribed',
       severity: 'info',
       message:
-        'Da un file MIDI non si ricava uno spartito affidabile: per questo brano è disponibile solo la guida con i tasti.',
-    },
-    {
-      code: 'midi-quantized',
-      severity: 'info',
-      message: 'Gli attacchi sono stati allineati a una griglia di 1/24 di battito; le pause non sono indicate.',
+        tr('Lo spartito è stato ricavato dal MIDI: figure, pause e legature sono una trascrizione semplificata, non l’edizione originale.'),
     },
   ];
-  if (parsed.tempoChanges > 0) {
+  if (error > 0.035) {
     issues.push({
-      code: 'tempo-change',
+      code: 'midi-free-timing',
       severity: 'warning',
-      message: 'Il file contiene cambi di tempo: viene usato solo il tempo iniziale.',
+      message:
+        tr('Le note non seguono bene il battito del file (di solito succede con le esecuzioni registrate dal vivo): il ritmo scritto può essere sbagliato. Le altezze restano giuste.'),
     });
   }
-  if (parsed.timeSigChanges > 0) {
-    issues.push({
-      code: 'time-change',
-      severity: 'warning',
-      message: 'Il file contiene cambi di metro: le battute sono calcolate con il metro iniziale e possono non coincidere con l’originale.',
-    });
-  }
-  if (parsed.percussionNotes > 0) {
-    issues.push({ code: 'unpitched', severity: 'info', message: 'Le percussioni (canale 10) sono state ignorate.' });
-  }
-  if (!parsed.key) {
+  if (!info.key) {
     issues.push({
       code: 'no-key',
       severity: 'info',
-      message: 'Il file non indica la tonalità: le etichette con i gradi non sono disponibili, si usano i nomi delle note.',
+      message: tr('Il file non indica la tonalità: l’armatura è stimata dalle note e le etichette con i gradi non sono disponibili.'),
     });
   }
 
   return {
-    title,
-    tempoBpm: parsed.tempoBpm,
+    title: info.title,
+    tempoBpm: info.tempoBpm,
     key,
     measures,
     notes,
@@ -403,6 +437,7 @@ export function midiToScore(parsed: ParsedMidi, assignment: Record<number, Hand>
     totalBeats: snap(measureCount * measureLength),
     issues,
     origin: 'midi',
+    notated: true,
     transposedBy: 0,
   };
 }

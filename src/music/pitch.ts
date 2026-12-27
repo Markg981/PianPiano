@@ -1,8 +1,14 @@
+import { currentLocale, tr, type Locale } from '../i18n';
 import type { KeyInfo, Pitch, Step } from './model';
 
 export const STEPS: Step[] = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 export const STEP_PC: Record<Step, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const IT_NAMES: Record<Step, string> = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
+/** Dove «Do Re Mi» si scrive con gli accenti. */
+const SOLFEGE: Partial<Record<Locale, Record<Step, string>>> = {
+  fr: { C: 'Do', D: 'Ré', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' },
+  pt: { C: 'Dó', D: 'Ré', E: 'Mi', F: 'Fá', G: 'Sol', A: 'Lá', B: 'Si' },
+};
 
 export type NoteNaming = 'it' | 'en';
 
@@ -48,8 +54,28 @@ export function spellMidi(midi: number, preferFlats = false): Pitch {
 
 /** Nome senza ottava: "Do", "Fa♯", "C", "B♭". */
 export function pitchClassName(p: Pick<Pitch, 'step' | 'alter'>, naming: NoteNaming): string {
-  const base = naming === 'it' ? IT_NAMES[p.step] : p.step;
-  return base + alterSymbol(p.alter);
+  const lang = currentLocale();
+  if (naming === 'it') return (SOLFEGE[lang] ?? IT_NAMES)[p.step] + alterSymbol(p.alter);
+  if (lang === 'de') return germanName(p);
+  return p.step + alterSymbol(p.alter);
+}
+
+/**
+ * Nomi tedeschi: il Si è H e il Si bemolle è B; i diesis finiscono in «is» (Fis, Cis) e i bemolle
+ * in «es» (Des, Ges), con Es e As al posto di «Ees» e «Aes».
+ */
+function germanName(p: Pick<Pitch, 'step' | 'alter'>): string {
+  const base = p.step === 'B' ? 'H' : p.step;
+  if (p.alter === 0) return base;
+  if (p.alter > 0) return base + 'is'.repeat(p.alter);
+  if (p.step === 'B') return p.alter === -1 ? 'B' : 'Heses';
+  const first = p.step === 'E' || p.step === 'A' ? `${base}s` : `${base}es`;
+  return first + 'es'.repeat(-p.alter - 1);
+}
+
+/** Le prime tre note scritte in un modo o nell'altro: serve a far scegliere tra «Do Re Mi» e «C D E». */
+export function namingSample(naming: NoteNaming): string {
+  return (['C', 'D', 'E'] as Step[]).map((step) => pitchClassName({ step, alter: 0 }, naming)).join(' ');
 }
 
 export function midiName(midi: number, naming: NoteNaming, preferFlats = false): string {
@@ -104,8 +130,11 @@ export function keyTonic(key: Pick<KeyInfo, 'fifths' | 'mode'>): Pick<Pitch, 'st
 
 export function keyName(key: Pick<KeyInfo, 'fifths' | 'mode'>, naming: NoteNaming): string {
   const tonic = pitchClassName(keyTonic(key), naming);
-  if (naming === 'it') return `${tonic} ${key.mode === 'major' ? 'maggiore' : 'minore'}`;
-  return `${tonic} ${key.mode === 'major' ? 'major' : 'minor'}`;
+  // In italiano con i nomi in lettere resta la forma internazionale («G major»), com'era prima delle traduzioni.
+  if (naming === 'en' && currentLocale() === 'it') return `${tonic} ${key.mode === 'major' ? 'major' : 'minor'}`;
+  // In tedesco le tonalità minori si scrivono con la minuscola: «a-Moll», «fis-Moll».
+  if (key.mode === 'minor' && naming === 'en' && currentLocale() === 'de') return tr('{0} minore', tonic.toLowerCase());
+  return key.mode === 'major' ? tr('{0} maggiore', tonic) : tr('{0} minore', tonic);
 }
 
 /** Alterazione prevista dall'armatura per una lettera. */

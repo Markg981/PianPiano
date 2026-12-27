@@ -10,8 +10,10 @@ import {
   stepIndexAtOrBefore,
   type MeasureLoop,
 } from '../music/timeline';
+import type { NoteSource } from '../midi/input';
 import { pickRetryPassages } from './passages';
 import { TimedEngine } from './timed';
+import { TouchMeter, touchPlan, type TouchPlan } from './touch';
 import type { AttemptResult, Clock, GuideView, PracticeMode } from './types';
 import { WaitEngine } from './wait';
 
@@ -70,6 +72,17 @@ export interface SessionOptions {
   countInBeats?: number | null;
   /** Esercizi di solo ritmo: in "A tempo" vale qualunque tasto. */
   anyPitch?: boolean;
+  /** Ritardo d'arrivo delle note (vedi `TimedOptions.inputLagMs`); si cambia con `setInputLag`. */
+  inputLagMs?: number;
+}
+
+/** Ciò che la sessione si aspetta di sentire adesso: lo usa l'ascolto dal microfono. */
+export interface ExpectedNotes {
+  midis: number[];
+  /** Note da suonare insieme, gruppo per gruppo (in «A tempo» si aspettano più momenti vicini). */
+  chords: number[][];
+  /** Solo ritmo: va bene qualunque tasto. */
+  any: boolean;
 }
 
 type Listener = () => void;
@@ -100,6 +113,10 @@ export class PracticeSession {
   private startedAt: number | null = null;
   private activeMs = 0;
   private usedDemo = false;
+  /** Legato e staccato: che cosa chiede lo spartito e come sono stati suonati (vedi `touch.ts`). */
+  private touchPlan: TouchPlan = { staccato: new Map(), links: [] };
+  private readonly touch = new TouchMeter();
+  private inputLagMs: number;
   /** Punto (in battiti) da cui è partito il primo giro del tentativo in corso. */
   private firstPassStartBeat = 0;
   private snapshot!: SessionSnapshot;
@@ -112,6 +129,7 @@ export class PracticeSession {
     this.view = options.view ?? 'both';
     this.hands = options.hands ?? 'both';
     this.bpm = clampBpm(options.bpm ?? score.tempoBpm);
+    this.inputLagMs = Math.max(0, options.inputLagMs ?? 0);
     this.loop = normalizeLoop(score, options.loop ?? null);
     this.positionBeat = this.rangeBeats().start;
     this.rebuild();
@@ -146,6 +164,30 @@ export class PracticeSession {
 
   rangeBeats(): { start: number; end: number } {
     return loopBeats(this.score, this.loop);
+  }
+
+  /**
+   * Note attese in questo momento, oppure null se non si sta aspettando nulla di preciso.
+   * In «Aspetta che suoni» è l'accordo corrente; in «A tempo» sono le note dei momenti vicini,
+   * perché chi suona può essere un po' in anticipo o in ritardo.
+   */
+  expectedNotes(): ExpectedNotes | null {
+    if (this.mode === 'wait') {
+      const step = this.wait?.current;
+      if (!step || (this.status !== 'ready' && this.status !== 'running')) return null;
+      return { midis: [...step.midis], chords: [[...step.midis]], any: false };
+    }
+    if (!this.timed || (this.status !== 'running' && this.status !== 'countin')) return null;
+    if (this.opts.anyPitch) return { midis: [], chords: [], any: true };
+    const window = (this.opts.matchWindowMs ?? PRACTICE_CONFIG.matchWindowMs) + 140;
+    const chords = this.timed.pendingAround(this.clock.now(), window + this.inputLagMs, window);
+    return chords.length > 0 ? { midis: [...new Set(chords.flat())], chords, any: false } : null;
+  }
+
+  /** Le note arrivano in ritardo di circa `ms` (microfono) oppure subito (0: cavo, tasti a schermo). */
+  setInputLag(ms: number): void {
+    this.inputLagMs = Math.max(0, ms);
+    if (this.timed) this.timed.inputLagMs = this.inputLagMs;
   }
 
   // ---- impostazioni ------------------------------------------------------
@@ -233,6 +275,7 @@ export class PracticeSession {
         onTimeToleranceMs: this.opts.onTimeToleranceMs ?? PRACTICE_CONFIG.onTimeToleranceMs,
         matchWindowMs: this.opts.matchWindowMs ?? PRACTICE_CONFIG.matchWindowMs,
         anyPitch: this.opts.anyPitch,
+        inputLagMs: this.inputLagMs,
       });
       this.timed.start(now);
       this.status = 'countin';
@@ -304,23 +347,26 @@ export class PracticeSession {
     this.rebuild();
   }
 
-  /** La tastiera si è scollegata: pausa, posizione conservata. */
+  /** La tastiera si è scollegata (o il microfono si è spento): pausa, posizione conservata. */
   handleDisconnect(): void {
     this.pause('disconnected');
   }
 
   // ---- ingresso note -----------------------------------------------------
 
-  handleNoteOn(midi: number, timeMs: number = this.clock.now(), source: 'midi' | 'demo' = 'midi'): void {
+  handleNoteOn(midi: number, timeMs: number = this.clock.now(), source: NoteSource = 'midi'): void {
     if (this.mode === 'wait') {
       if (this.status === 'ready') this.start();
       if (this.status !== 'running' || !this.wait) return;
       if (source === 'demo') this.usedDemo = true;
+      const expected = this.wait.current;
       const events = this.wait.noteOn(midi, timeMs);
       for (const ev of events) {
         if (ev.type === 'wrong') this.setFeedback('wrong', midi);
-        else if (ev.type === 'progress' || ev.type === 'advance') this.setFeedback('ok', midi);
-        else if (ev.type === 'finished') {
+        else if (ev.type === 'progress' || ev.type === 'advance') {
+          this.setFeedback('ok', midi);
+          if (expected) this.noteTouch(expected.onset, midi, timeMs, source);
+        } else if (ev.type === 'finished') {
           this.closeActiveSpan(this.clock.now());
           this.status = 'finished';
         }
@@ -336,11 +382,27 @@ export class PracticeSession {
     for (const ev of events) {
       if (ev.type === 'hit') {
         this.setFeedback(ev.target.timing === 'on-time' ? 'ok' : ev.target.timing === 'early' ? 'early' : 'late', midi);
+        this.noteTouch(ev.target.beat, ev.target.midi, timeMs, source);
       } else if (ev.type === 'extra') {
         this.setFeedback('extra', midi);
       }
     }
     this.emit();
+  }
+
+  /** Un tasto è stato lasciato: serve solo a misurare legato e staccato, e solo dalla tastiera via cavo. */
+  handleNoteOff(midi: number, timeMs: number = this.clock.now(), source: NoteSource = 'midi'): void {
+    if (source === 'midi') this.touch.release(midi, timeMs);
+  }
+
+  private noteTouch(onset: number, midi: number, timeMs: number, source: NoteSource): void {
+    if (source === 'midi') this.touch.hit(onset, midi, timeMs);
+    else this.touch.spoil();
+  }
+
+  /** Lo spartito, per le mani scelte, chiede legato o staccato da qualche parte. */
+  asksTouch(): boolean {
+    return this.touchPlan.links.length > 0 || this.touchPlan.staccato.size > 0;
   }
 
   /** Da chiamare a ogni fotogramma in "A tempo". Notifica solo se qualcosa è cambiato. */
@@ -381,7 +443,9 @@ export class PracticeSession {
   /** Risultato del tentativo in corso o appena concluso; null se non si è suonato nulla. */
   result(): AttemptResult | null {
     const durationMs = this.activeMs + (this.startedAt !== null ? this.clock.now() - this.startedAt : 0);
+    const touch = this.touch.report(this.touchPlan, this.bpm, this.clock.now());
     const base = {
+      ...(touch ? { touch } : {}),
       mode: this.mode,
       hands: this.hands,
       bpm: this.bpm,
@@ -451,6 +515,8 @@ export class PracticeSession {
   /** Ricostruisce passi e motore mantenendo la posizione musicale; azzera i conteggi. */
   private rebuild(): void {
     this.steps = buildSteps(this.score, this.hands);
+    this.touchPlan = touchPlan(this.score, this.hands);
+    this.touch.reset();
     const range = this.rangeBeats();
     this.positionBeat = Math.max(range.start, Math.min(this.positionBeat, range.end));
     this.timed = null;

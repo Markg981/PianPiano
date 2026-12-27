@@ -1,7 +1,9 @@
 import { IMPORT_LIMITS } from '../config';
 import type { Hand, Score } from './model';
 import { parseMidiFile, type ParsedMidi } from './midi-file/parse';
+import { unpackMxl } from './musicxml/mxl';
 import { ImportError, parseMusicXml } from './musicxml/parse';
+import { tr } from '../i18n';
 
 /**
  * Punto d'ingresso unico per i file dell'utente. Tutto avviene sul dispositivo:
@@ -11,10 +13,10 @@ import { ImportError, parseMusicXml } from './musicxml/parse';
 export type FileFormat = 'musicxml' | 'midi' | 'mxl' | 'pdf' | 'image' | 'unknown';
 
 /** Estensioni proposte nella finestra di scelta del file. */
-export const ACCEPTED_EXTENSIONS = '.musicxml,.xml,.mid,.midi';
+export const ACCEPTED_EXTENSIONS = '.musicxml,.mxl,.xml,.mid,.midi';
 
 export const SUPPORTED_FORMATS_TEXT =
-  'Formati supportati: MusicXML non compresso (.musicxml, .xml) per spartito e tasti; MIDI (.mid, .midi) per la sola guida con i tasti.';
+  tr('Formati supportati: MusicXML (.musicxml, .xml, .mxl), MIDI (.mid, .midi) e audio (MP3, WAV, M4A, FLAC, OGG…). MIDI e audio vengono trasformati in spartito.');
 
 function startsWith(bytes: Uint8Array, signature: number[]): boolean {
   if (bytes.length < signature.length) return false;
@@ -58,7 +60,7 @@ export function decodeXml(bytes: Uint8Array): string {
 export function titleFromFileName(name: string): string {
   const base = name.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
   const clean = base.replace(/[_]+/g, ' ').trim();
-  return clean || 'Brano importato';
+  return clean || tr('Brano importato');
 }
 
 export type ImportOutcome =
@@ -82,12 +84,18 @@ export function suggestHands(parsed: ParsedMidi): Record<number, Hand> {
   return out;
 }
 
+/** Come `importFromBytes`, ma apre anche i MusicXML compressi (.mxl), che vanno prima estratti. */
+export async function openFile(name: string, bytes: Uint8Array): Promise<ImportOutcome> {
+  if (bytes.length > IMPORT_LIMITS.maxFileBytes || detectFormat(name, bytes) !== 'mxl') return importFromBytes(name, bytes);
+  return importFromBytes(name.replace(/\.[^.]*$/, '') + '.musicxml', await unpackMxl(bytes));
+}
+
 /** Legge un file dell'utente. Lancia `ImportError` con un messaggio da mostrare così com'è. */
 export function importFromBytes(name: string, bytes: Uint8Array): ImportOutcome {
-  if (bytes.length === 0) throw new ImportError('unsupported-format', 'Il file è vuoto.');
+  if (bytes.length === 0) throw new ImportError('unsupported-format', tr('Il file è vuoto.'));
   if (bytes.length > IMPORT_LIMITS.maxFileBytes) {
     const mb = (IMPORT_LIMITS.maxFileBytes / (1024 * 1024)).toFixed(0);
-    throw new ImportError('too-large', `Il file supera il limite di ${mb} MB per l’importazione.`);
+    throw new ImportError('too-large', tr('Il file supera il limite di {0} MB per l’importazione.', mb));
   }
   const format = detectFormat(name, bytes);
   const title = titleFromFileName(name);
@@ -103,27 +111,27 @@ export function importFromBytes(name: string, bytes: Uint8Array): ImportOutcome 
     case 'mxl':
       throw new ImportError(
         'compressed-mxl',
-        'I file MusicXML compressi (.mxl) non sono ancora supportati. Dal tuo programma di notazione esporta il brano come MusicXML non compresso (.musicxml o .xml) e riprova.',
+        tr('Non riesco a leggere il MusicXML dentro questo archivio. Dal tuo programma di notazione esporta il brano come .musicxml e riprova.'),
       );
     case 'pdf':
       throw new ImportError(
         'unsupported-format',
-        'Un PDF è un’immagine dello spartito: per renderlo interattivo servirebbe il riconoscimento ottico (OMR), che questa versione non include. ' +
+        tr('Un PDF è un’immagine dello spartito: per renderlo interattivo servirebbe il riconoscimento ottico (OMR), che questa versione non include. ') +
           SUPPORTED_FORMATS_TEXT,
       );
     case 'image':
       throw new ImportError(
         'unsupported-format',
-        'Foto e scansioni non possono diventare uno spartito interattivo senza riconoscimento ottico (OMR), che questa versione non include. ' +
+        tr('Foto e scansioni non possono diventare uno spartito interattivo senza riconoscimento ottico (OMR), che questa versione non include. ') +
           SUPPORTED_FORMATS_TEXT,
       );
     default:
-      throw new ImportError('unsupported-format', `Formato non riconosciuto. ${SUPPORTED_FORMATS_TEXT}`);
+      throw new ImportError('unsupported-format', tr('Formato non riconosciuto. {0}', SUPPORTED_FORMATS_TEXT));
   }
 }
 
 /** Messaggio leggibile per qualunque errore d'importazione. */
 export function importErrorMessage(err: unknown): string {
   if (err instanceof ImportError) return err.message;
-  return 'Non è stato possibile leggere il file. Verifica che sia un MusicXML o un MIDI valido.';
+  return tr('Non è stato possibile leggere il file. Verifica che sia un MusicXML o un MIDI valido.');
 }

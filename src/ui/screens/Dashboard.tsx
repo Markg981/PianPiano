@@ -4,11 +4,15 @@ import { LESSONS, nextLesson, UNITS } from '../../content/lessons';
 import { instrumentKeyCount } from '../../instruments/profile';
 import { midiLabel } from '../../music/pitch';
 import { formatDate, plural, tone } from '../labels';
+import { DailyCard } from '../components/DailyCard';
+import { LevelBrief } from '../components/Levels';
+import { MilestonesBrief } from '../components/Milestones';
 import { useApp } from '../state';
+import { tr } from '../../i18n';
 
 /** Punto di partenza: la prossima lezione, con il motivo per cui viene proposta. */
 export function Dashboard() {
-  const { profile, lessonProgress, pieceProgress, attempts, library, midi, instrument, range, navigate } = useApp();
+  const { profile, lessonProgress, pieceProgress, attempts, library, midi, mic, hears, instrument, range, navigate } = useApp();
 
   const completedIds = useMemo(
     () => lessonProgress.filter((p) => p.status === 'completed').map((p) => p.lessonId),
@@ -37,13 +41,13 @@ export function Dashboard() {
   let lessonReason = '';
   if (lesson) {
     if (lessonState?.status === 'started') {
-      lessonReason = 'L’hai già iniziata: riprendi da dove eri rimasto.';
+      lessonReason = tr('L’hai già iniziata: riprendi da dove eri rimasto.');
     } else if (completedIds.length > 0) {
-      lessonReason = `Hai completato ${plural(completedIds.length, 'lezione', 'lezioni')}: questa è la prima ancora da fare a partire dall’unità ${profile.startUnit + 1}.`;
+      lessonReason = tr('Hai completato {0}: questa è la prima ancora da fare a partire dall’unità {1}.', plural(completedIds.length, tr('lezione'), tr('lezioni')), profile.startUnit + 1);
     } else if (profile.assessment) {
       lessonReason = profile.assessment.reason;
     } else {
-      lessonReason = `È la prima lezione dell’unità ${profile.startUnit + 1}, il tuo punto di partenza.`;
+      lessonReason = tr('È la prima lezione dell’unità {0}, il tuo punto di partenza.', profile.startUnit + 1);
     }
   }
 
@@ -54,38 +58,39 @@ export function Dashboard() {
     <div className="stack">
       <h1>{t.greeting(profile.name)}</h1>
 
-      <section className="card accent" aria-labelledby="next-lesson">
+      <DailyCard lesson={lesson} />
+
+      <LevelBrief onOpen={() => navigate({ name: 'lessons' })} />
+
+      <section className="card" aria-labelledby="next-lesson">
         <p className="small muted">{t.nextLesson}</p>
         {lesson ? (
           <>
             <h2 id="next-lesson">{lesson.title}</h2>
-            <p className="small muted">
-              Unità {lesson.unit}
-              {unit ? ` · ${unit.title}` : ''} · circa {lesson.minutes} minuti
-            </p>
+            <p className="small muted">{tr('Unità {0}{1} · circa {2} minuti', lesson.unit, unit ? ` · ${unit.title}` : '', lesson.minutes)}</p>
             <p>{lesson.goal}</p>
             <p className="small">
-              <b>Perché questa lezione:</b> {lessonReason}
+              <b>{tr('Perché questa lezione:')}</b> {lessonReason}
             </p>
             <div className="row">
               <button type="button" className="btn primary" onClick={() => navigate({ name: 'lesson', id: lesson.id })}>
-                {lessonState?.status === 'started' ? 'Continua la lezione' : 'Inizia la lezione'}
+                {lessonState?.status === 'started' ? tr('Continua la lezione') : tr('Inizia la lezione')}
               </button>
               <button type="button" className="btn ghost" onClick={() => navigate({ name: 'lessons' })}>
-                Tutte le lezioni
+                {tr('Tutte le lezioni')}
               </button>
             </div>
           </>
         ) : (
           <>
-            <h2 id="next-lesson">Hai completato tutte le lezioni del percorso base</h2>
-            <p>Puoi ripassare una lezione, oppure scegliere un brano dalla libreria e portarlo «A tempo».</p>
+            <h2 id="next-lesson">{tr('Hai completato tutte le lezioni del percorso base')}</h2>
+            <p>{tr('Puoi ripassare una lezione, oppure scegliere un brano dalla libreria e portarlo «A tempo».')}</p>
             <div className="row">
               <button type="button" className="btn primary" onClick={() => navigate({ name: 'library' })}>
-                Vai alla libreria
+                {tr('Vai alla libreria')}
               </button>
               <button type="button" className="btn ghost" onClick={() => navigate({ name: 'lessons' })}>
-                Ripassa una lezione
+                {tr('Ripassa una lezione')}
               </button>
             </div>
           </>
@@ -96,18 +101,15 @@ export function Dashboard() {
         <section className="card" aria-labelledby="dash-piece">
           {lastPiece && lastPieceAttempt ? (
             <>
-              <h2 id="dash-piece">Riprendi «{lastPiece.title}»</h2>
-              <p className="small muted">
-                Ultima volta: {formatDate(lastPieceAttempt.at)}
-                {lastProgress ? ` · ${plural(lastProgress.attempts, 'tentativo', 'tentativi')}` : ''}
-              </p>
+              <h2 id="dash-piece">{tr('Riprendi «{0}»', lastPiece.title)}</h2>
+              <p className="small muted">{tr('Ultima volta: {0}{1}', formatDate(lastPieceAttempt.at), lastProgress ? ` · ${plural(lastProgress.attempts, tr('tentativo'), tr('tentativi'))}` : '')}</p>
               {suggestion ? (
                 <>
                   <p>
                     <b>{suggestion.title}</b>
                   </p>
                   <p className="small">
-                    <b>Perché te lo proponiamo:</b> {suggestion.reason}
+                    <b>{tr('Perché te lo proponiamo:')}</b> {suggestion.reason}
                   </p>
                   <div className="row">
                     <button
@@ -115,14 +117,14 @@ export function Dashboard() {
                       className="btn primary"
                       onClick={() => navigate({ name: 'practice', pieceId: lastPiece.id, preset: suggestion.action })}
                     >
-                      Esercitati così
+                      {tr('Esercitati così')}
                     </button>
                     <button
                       type="button"
                       className="btn ghost"
                       onClick={() => navigate({ name: 'practice', pieceId: lastPiece.id })}
                     >
-                      Apri com’era
+                      {tr('Apri com’era')}
                     </button>
                   </div>
                 </>
@@ -132,37 +134,32 @@ export function Dashboard() {
                   className="btn"
                   onClick={() => navigate({ name: 'practice', pieceId: lastPiece.id })}
                 >
-                  Riprendi il brano
+                  {tr('Riprendi il brano')}
                 </button>
               )}
             </>
           ) : (
             <>
-              <h2 id="dash-piece">Suona un brano</h2>
+              <h2 id="dash-piece">{tr('Suona un brano')}</h2>
               {suggestedPiece ? (
                 <>
-                  <p>
-                    Dopo la lezione puoi provare «{suggestedPiece.title}»: usa le stesse note, in modalità «Aspetta che
-                    suoni».
-                  </p>
+                  <p>{tr('Dopo la lezione puoi provare «{0}»: usa le stesse note, in modalità «Aspetta che suoni».', suggestedPiece.title)}</p>
                   <div className="row">
                     <button
                       type="button"
                       className="btn"
                       onClick={() => navigate({ name: 'practice', pieceId: suggestedPiece.id })}
-                    >
-                      Apri «{suggestedPiece.title}»
-                    </button>
+                    >{tr('Apri «{0}»', suggestedPiece.title)}</button>
                     <button type="button" className="btn ghost" onClick={() => navigate({ name: 'library' })}>
-                      Libreria
+                      {tr('Libreria')}
                     </button>
                   </div>
                 </>
               ) : (
                 <>
-                  <p>Scegli un brano dalla libreria o importa un tuo file MusicXML.</p>
+                  <p>{tr('Scegli un brano dalla libreria o importa un tuo file MusicXML.')}</p>
                   <button type="button" className="btn" onClick={() => navigate({ name: 'library' })}>
-                    Vai alla libreria
+                    {tr('Vai alla libreria')}
                   </button>
                 </>
               )}
@@ -171,40 +168,42 @@ export function Dashboard() {
         </section>
 
         <section className="card" aria-labelledby="dash-kbd">
-          <h2 id="dash-kbd">Tastiera</h2>
+          <h2 id="dash-kbd">{tr('Tastiera')}</h2>
           {midi.connected ? (
             <p>
-              <span className="chip ok">Collegata</span> {midi.selectedName}
+              <span className="chip ok">{tr('Collegata')}</span> {midi.selectedName}
+            </p>
+          ) : mic.listening ? (
+            <p>
+              <span className="chip ok">{tr('Microfono in ascolto')}</span> {tr('L’app sente le note che suoni sul tuo strumento.')}
             </p>
           ) : (
             <p>
-              <span className="chip warn">Non collegata</span> Puoi esercitarti lo stesso in modalità demo, con la
-              tastiera virtuale o i tasti del computer.
+              <span className="chip warn">{tr('Non collegata')}</span> {tr('Puoi esercitarti lo stesso in modalità demo, con la tastiera virtuale o i tasti del computer.')}
             </p>
           )}
           <p className="small muted">
             {instrument
-              ? `Strumento attivo: ${instrument.name} · ${instrumentKeyCount(instrument)} tasti, da ${midiLabel(instrument.lowest, profile.naming)} a ${midiLabel(instrument.highest, profile.naming)}.`
-              : `Nessuno strumento configurato: uso un’estensione di 61 tasti (MIDI ${range.lowest}–${range.highest}).`}
+              ? tr('Strumento attivo: {0} · {1} tasti, da {2} a {3}.', instrument.name, instrumentKeyCount(instrument), midiLabel(instrument.lowest, profile.naming), midiLabel(instrument.highest, profile.naming))
+              : tr('Nessuno strumento configurato: uso un’estensione di 61 tasti (MIDI {0}–{1}).', range.lowest, range.highest)}
           </p>
           <button type="button" className="btn" onClick={() => navigate({ name: 'instrument' })}>
-            {midi.connected ? 'Impostazioni della tastiera' : 'Collega la tastiera'}
+            {hears ? tr('Impostazioni della tastiera') : tr('Collega la tastiera')}
           </button>
         </section>
       </div>
 
+      <MilestonesBrief onOpen={() => navigate({ name: 'progress' })} />
+
       <section className="card" aria-labelledby="dash-path">
-        <h2 id="dash-path">Il tuo percorso</h2>
+        <h2 id="dash-path">{tr('Il tuo percorso')}</h2>
         <p>
-          <progress value={completedIds.length} max={totalLessons} aria-label="Lezioni completate" />{' '}
-          {completedIds.length} di {totalLessons} lezioni completate
+          <progress value={completedIds.length} max={totalLessons} aria-label={tr('Lezioni completate')} />{' '}
+          {tr('{0} di {1} lezioni completate', completedIds.length, totalLessons)}
         </p>
-        <p className="small muted">
-          Hai indicato circa {profile.minutesPerSession} minuti a sessione
-          {lesson ? `: la lezione ne richiede circa ${lesson.minutes}` : ''}. {t.noPenalty}
-        </p>
+        <p className="small muted">{tr('Hai indicato circa {0} minuti a sessione{1}. {2}', profile.minutesPerSession, lesson ? tr(': la lezione ne richiede circa {0}', lesson.minutes) : '', t.noPenalty)}</p>
         <button type="button" className="btn ghost" onClick={() => navigate({ name: 'progress' })}>
-          Vedi i progressi
+          {tr('Vedi i progressi')}
         </button>
       </section>
     </div>

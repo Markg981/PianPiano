@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay';
 import { cursorIndexForBeat, cursorMoves } from '../../score/cursor';
+import { tr } from '../../i18n';
 
 /**
  * Spartito interattivo disegnato da OpenSheetMusicDisplay a partire dal MusicXML
@@ -18,6 +19,8 @@ interface Props {
   beat: number;
   showFingering: boolean;
   zoom: number;
+  /** Riga che spiega i numeri sullo spartito. Nel viaggio dei bambini non serve. */
+  legend?: boolean;
 }
 
 type Status = 'loading' | 'ready' | 'error';
@@ -26,7 +29,7 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function ScoreView({ xml, beat, showFingering, zoom }: Props) {
+export function ScoreView({ xml, beat, showFingering, zoom, legend = true }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const osmdRef = useRef<OpenSheetMusicDisplay | null>(null);
@@ -114,6 +117,9 @@ export function ScoreView({ xml, beat, showFingering, zoom }: Props) {
           drawLyricist: false,
           drawCredits: false,
           drawFingerings: showFingering,
+          // Crome e semicrome unite dalle travature, battito per battito: il modello non le scrive nel file.
+          autoBeam: true,
+          autoBeamOptions: { beam_rests: false, beam_middle_rests_only: false, maintain_stem_directions: false },
           // Ogni battuta è numerata: i consigli dell'app parlano di «battute 3–4».
           measureNumberInterval: 1,
           cursorsOptions: [{ type: 0, color: '#1f5fbf', alpha: 0.35, follow: false }],
@@ -200,22 +206,20 @@ export function ScoreView({ xml, beat, showFingering, zoom }: Props) {
 
   return (
     <div className="score-wrap">
-      <div className="score-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label="Spartito">
-        {status === 'loading' && <p className="score-status">Preparo lo spartito…</p>}
+      <div className="score-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label={tr('Spartito')}>
+        {status === 'loading' && <p className="score-status">{tr('Preparo lo spartito…')}</p>}
         {status === 'error' && (
-          <p className="score-status" role="alert">
-            Non riesco a disegnare lo spartito ({errorText}). Puoi continuare con la guida sui tasti.
-          </p>
+          <p className="score-status" role="alert">{tr('Non riesco a disegnare lo spartito ({0}). Puoi continuare con la guida sui tasti.', errorText)}</p>
         )}
         <div className="score-host" ref={hostRef} aria-hidden={status !== 'ready'} />
       </div>
-      {status === 'ready' && (
+      {status === 'ready' && legend && (
         <p className="score-note">
-          <span className="score-note-measure">3</span> corsivo sopra la stanghetta = numero di battuta
+          <span className="score-note-measure">3</span> {tr('corsivo sopra la stanghetta = numero di battuta')}
           {showFingering && (
             <>
               {' · '}
-              <span className="score-note-finger">3</span> grassetto vicino alla nota = dito consigliato
+              <span className="score-note-finger">3</span> {tr('grassetto vicino alla nota = dito consigliato')}
             </>
           )}
         </p>

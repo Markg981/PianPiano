@@ -1,0 +1,20 @@
+{
+  "name": "PianPiano",
+  "short_name": "PianPiano",
+  "description": "Imparare tastiera e pianoforte con il tuo strumento, col cavo o con il microfono: lezioni, brani, allenamento e un viaggio a tappe per i bambini.",
+  "lang": "it",
+  "dir": "ltr",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1d191b",
+  "theme_color": "#1d191b",
+  "categories": ["education", "music"],
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

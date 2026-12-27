@@ -1,5 +1,6 @@
 import { ADAPTIVE_CONFIG, PRACTICE_CONFIG } from '../config';
 import type { MeasureStats, RetryPassage } from './types';
+import { tr } from '../i18n';
 
 type AdaptiveConfig = typeof ADAPTIVE_CONFIG;
 
@@ -15,12 +16,12 @@ export function roundBpm(bpm: number): number {
 }
 
 export function measuresLabel(from: number, to: number): string {
-  return from === to ? `la battuta ${from}` : `le battute ${from}–${to}`;
+  return from === to ? tr('la battuta {0}', from) : tr('le battute {0}–{1}', from, to);
 }
 
 /** Come `measuresLabel`, ma con la preposizione articolata: «nella battuta 3», «nelle battute 2–3». */
 export function inMeasuresLabel(from: number, to: number): string {
-  return from === to ? `nella battuta ${from}` : `nelle battute ${from}–${to}`;
+  return from === to ? tr('nella battuta {0}', from) : tr('nelle battute {0}–{1}', from, to);
 }
 
 /**
@@ -65,7 +66,7 @@ export function pickRetryPassages(
         score,
         kind,
         suggestedBpm,
-        text: `Riprova ${measuresLabel(fromNumber, toNumber)} a ${suggestedBpm} BPM`,
+        text: tr('Riprova {0} a {1} BPM', measuresLabel(fromNumber, toNumber), suggestedBpm),
       };
     })
     .filter((p) => p.score >= 1)

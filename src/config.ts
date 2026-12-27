@@ -19,6 +19,18 @@ export const PRACTICE_CONFIG = {
   bpmStep: 4,
 } as const;
 
+/** Ascolto dal microfono. */
+export const MIC_CONFIG = {
+  /**
+   * Tempo massimo tra una nota suonata e il suo arrivo all'app: il riconoscimento ne chiede di
+   * solito 70–130 ms, di più quando deve essere prudente. In «A tempo» una nota viene data per
+   * mancata solo dopo questo margine.
+   */
+  inputLagMs: 260,
+  /** Sensibilità iniziale (0–1). */
+  sensitivity: 0.5,
+} as const;
+
 export const ADAPTIVE_CONFIG = {
   /** Quota minima di errori concentrata in al più `hotspotMaxMeasures` battute per proporre un loop. */
   hotspotShare: 0.6,
@@ -52,7 +64,7 @@ export const ADAPTIVE_CONFIG = {
 
 export const IMPORT_LIMITS = {
   /** Dimensione massima del file importato. */
-  maxFileBytes: 2 * 1024 * 1024,
+  maxFileBytes: 10 * 1024 * 1024,
   maxMeasures: 400,
   maxNotes: 12000,
   maxParts: 8,
@@ -74,13 +86,16 @@ export const ASSESSMENT_CONFIG = {
 
 /** Durata consigliata (minuti) quando l'utente non l'ha indicata. */
 export const SESSION_DEFAULTS = {
+  little: 5,
   child: 10,
   teen: 15,
   adult: 20,
 } as const;
 
 export const APP_INFO = {
-  name: 'Pianova',
+  name: 'PianPiano',
+  /** Da tenere uguale a «version» in package.json. */
+  version: '0.6.0',
   /** Versione dello schema dei dati locali (IndexedDB + file di esportazione). */
   schemaVersion: 1,
   exportFormat: 'pianova-export',

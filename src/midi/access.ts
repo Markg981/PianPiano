@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 /**
  * Interfacce minime sopra Web MIDI. Il resto dell'app dipende solo da queste,
  * così l'ingresso MIDI si può simulare nei test (vedi `fake.ts`).
@@ -43,7 +44,7 @@ export const browserMidiProvider: MidiAccessProvider = {
   },
   request() {
     const nav = midiNavigator();
-    if (!nav?.requestMIDIAccess) return Promise.reject(new Error('Web MIDI non disponibile'));
+    if (!nav?.requestMIDIAccess) return Promise.reject(new Error(tr('Web MIDI non disponibile')));
     return nav.requestMIDIAccess({ sysex: false });
   },
 };

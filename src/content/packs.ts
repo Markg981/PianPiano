@@ -1,6 +1,9 @@
+import { difficultyOf } from '../music/difficulty';
+import { upgradeMidiScore } from '../music/midi-file/parse';
 import type { Score } from '../music/model';
 import { parseMusicXml } from '../music/musicxml/parse';
 import { durationSeconds, hasBothHands } from '../music/timeline';
+import { fmt, tr } from '../i18n';
 
 /**
  * Pacchetti di contenuti: una cartella con `manifest.json` e i file MusicXML dei brani.
@@ -52,50 +55,50 @@ function isNonEmptyString(v: unknown): v is string {
 export function validateManifest(input: unknown): ManifestValidation {
   const errors: string[] = [];
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    return { ok: false, errors: ['Il manifesto non è un oggetto JSON.'] };
+    return { ok: false, errors: [fmt('Il manifesto non è un oggetto JSON.')] };
   }
   const m = input as Record<string, unknown>;
-  if (m.format !== PACK_FORMAT) errors.push(`Campo "format" non valido: atteso "${PACK_FORMAT}".`);
-  if (m.version !== PACK_VERSION) errors.push(`Versione del manifesto non supportata: attesa ${PACK_VERSION}.`);
+  if (m.format !== PACK_FORMAT) errors.push(fmt('Campo "format" non valido: atteso "{0}".', PACK_FORMAT));
+  if (m.version !== PACK_VERSION) errors.push(fmt('Versione del manifesto non supportata: attesa {0}.', PACK_VERSION));
   if (!isNonEmptyString(m.id) || !ID_RE.test(m.id)) {
-    errors.push('Campo "id" del pacchetto mancante o non valido (solo minuscole, cifre e trattini).');
+    errors.push(fmt('Campo "id" del pacchetto mancante o non valido (solo minuscole, cifre e trattini).'));
   }
-  if (!isNonEmptyString(m.name)) errors.push('Campo "name" del pacchetto mancante.');
-  if (m.description !== undefined && typeof m.description !== 'string') errors.push('Campo "description" non valido.');
+  if (!isNonEmptyString(m.name)) errors.push(fmt('Campo "name" del pacchetto mancante.'));
+  if (m.description !== undefined && typeof m.description !== 'string') errors.push(fmt('Campo "description" non valido.'));
   if (!Array.isArray(m.pieces) || m.pieces.length === 0) {
-    errors.push('Il pacchetto non contiene brani.');
+    errors.push(fmt('Il pacchetto non contiene brani.'));
     return { ok: false, errors };
   }
 
   const seen = new Set<string>();
   m.pieces.forEach((raw, i) => {
-    const where = `Brano ${i + 1}`;
+    const where = fmt('Brano {0}', i + 1);
     if (typeof raw !== 'object' || raw === null) {
-      errors.push(`${where}: voce non valida.`);
+      errors.push(fmt('{0}: voce non valida.', where));
       return;
     }
     const p = raw as Record<string, unknown>;
     if (!isNonEmptyString(p.id) || !ID_RE.test(p.id)) {
-      errors.push(`${where}: "id" mancante o non valido.`);
+      errors.push(fmt('{0}: "id" mancante o non valido.', where));
     } else if (seen.has(p.id)) {
-      errors.push(`${where}: "id" duplicato (${p.id}).`);
+      errors.push(fmt('{0}: "id" duplicato ({1}).', where, p.id));
     } else {
       seen.add(p.id);
     }
     if (!isNonEmptyString(p.file) || !p.file.endsWith('.musicxml') || /[\\/]/.test(p.file)) {
-      errors.push(`${where}: "file" deve essere un nome di file .musicxml senza cartelle.`);
+      errors.push(fmt('{0}: "file" deve essere un nome di file .musicxml senza cartelle.', where));
     }
     for (const field of ['title', 'author', 'source', 'license', 'arrangement'] as const) {
-      if (!isNonEmptyString(p[field])) errors.push(`${where}: campo "${field}" mancante.`);
+      if (!isNonEmptyString(p[field])) errors.push(fmt('{0}: campo "{1}" mancante.', where, field));
     }
     if (typeof p.level !== 'number' || !Number.isInteger(p.level) || p.level < 1 || p.level > 5) {
-      errors.push(`${where}: "level" deve essere un intero da 1 a 5.`);
+      errors.push(fmt('{0}: "level" deve essere un intero da 1 a 5.', where));
     }
     if (!Array.isArray(p.skills) || p.skills.some((s) => typeof s !== 'string')) {
-      errors.push(`${where}: "skills" deve essere un elenco di testi.`);
+      errors.push(fmt('{0}: "skills" deve essere un elenco di testi.', where));
     }
-    if (p.description !== undefined && typeof p.description !== 'string') errors.push(`${where}: "description" non valida.`);
-    if (p.handsVerified !== undefined && typeof p.handsVerified !== 'boolean') errors.push(`${where}: "handsVerified" non valido.`);
+    if (p.description !== undefined && typeof p.description !== 'string') errors.push(fmt('{0}: "description" non valida.', where));
+    if (p.handsVerified !== undefined && typeof p.handsVerified !== 'boolean') errors.push(fmt('{0}: "handsVerified" non valido.', where));
   });
 
   if (errors.length > 0) return { ok: false, errors };
@@ -108,7 +111,11 @@ export interface LibraryPiece {
   id: string;
   title: string;
   author: string;
-  level: number | null;
+  /** 1–10. Nei pacchetti lo decide l'autore, nei file dell'utente lo stima l'app. */
+  level: number;
+  levelEstimated: boolean;
+  /** Perché è di questo livello. */
+  levelReasons: string[];
   skills: string[];
   source: string;
   license: string;
@@ -117,7 +124,7 @@ export interface LibraryPiece {
   packId: string | null;
   packName: string;
   origin: 'pack' | 'imported';
-  format: 'musicxml' | 'midi';
+  format: 'musicxml' | 'midi' | 'audio';
   score: Score;
   twoHands: boolean;
   durationSec: number;
@@ -125,16 +132,26 @@ export interface LibraryPiece {
 }
 
 export const SKILL_LABELS: Record<string, string> = {
-  'note-vicine': 'Note vicine',
-  ribattuti: 'Note ribattute',
-  pause: 'Pause',
-  accordi: 'Accordi',
-  'due-mani': 'Due mani',
-  'mano-sinistra': 'Mano sinistra',
-  crome: 'Crome',
-  legature: 'Legature di valore',
-  punto: 'Note col punto',
-  salti: 'Salti',
+  'note-vicine': tr('Note vicine'),
+  ribattuti: tr('Note ribattute'),
+  pause: tr('Pause'),
+  accordi: tr('Accordi'),
+  'due-mani': tr('Due mani'),
+  'mano-sinistra': tr('Mano sinistra'),
+  crome: tr('Crome'),
+  legature: tr('Legature di valore'),
+  punto: tr('Note col punto'),
+  salti: tr('Salti'),
+  scale: tr('Scale'),
+  estensione: tr('Mano allargata'),
+  'tasti-neri': tr('Tasti neri'),
+  'tre-quarti': tr('Tempo in tre'),
+  levare: tr('Levare'),
+  legato: tr('Legato'),
+  staccato: tr('Staccato'),
+  minore: tr('Modo minore'),
+  semicrome: tr('Semicrome'),
+  'basso-albertino': tr('Basso albertino'),
 };
 
 export function skillLabel(skill: string): string {
@@ -163,12 +180,12 @@ export function buildLibrary(manifests: Array<{ path: string; data: unknown }>, 
   for (const { path, data } of [...manifests].sort((a, b) => a.path.localeCompare(b.path))) {
     const validation = validateManifest(data);
     if (!validation.ok) {
-      errors.push(`Pacchetto ${path}: ${validation.errors.join(' ')}`);
+      errors.push(fmt('Pacchetto {0}: {1}', path, validation.errors.join(' ')));
       continue;
     }
     const manifest = validation.manifest;
     if (packIds.has(manifest.id)) {
-      errors.push(`Pacchetto ${path}: id "${manifest.id}" già usato da un altro pacchetto.`);
+      errors.push(fmt('Pacchetto {0}: id "{1}" già usato da un altro pacchetto.', path, manifest.id));
       continue;
     }
     packIds.add(manifest.id);
@@ -177,7 +194,7 @@ export function buildLibrary(manifests: Array<{ path: string; data: unknown }>, 
     for (const entry of manifest.pieces) {
       const xml = files[`${dir}/${entry.file}`];
       if (xml === undefined) {
-        errors.push(`Pacchetto ${manifest.id}: file mancante "${entry.file}".`);
+        errors.push(fmt('Pacchetto {0}: file mancante "{1}".', manifest.id, entry.file));
         continue;
       }
       try {
@@ -191,16 +208,19 @@ export function buildLibrary(manifests: Array<{ path: string; data: unknown }>, 
         }
         pieces.push({
           id: `${manifest.id}/${entry.id}`,
-          title: entry.title,
-          author: entry.author,
+          // Il manifesto è scritto in italiano: titoli e descrizioni passano dalle traduzioni come gli altri testi.
+          title: tr(entry.title),
+          author: tr(entry.author),
           level: entry.level,
+          levelEstimated: false,
+          levelReasons: difficultyOf(score).reasons,
           skills: entry.skills,
-          source: entry.source,
-          license: entry.license,
-          arrangement: entry.arrangement,
-          description: entry.description ?? '',
+          source: tr(entry.source),
+          license: tr(entry.license),
+          arrangement: tr(entry.arrangement),
+          description: entry.description ? tr(entry.description) : '',
           packId: manifest.id,
-          packName: manifest.name,
+          packName: tr(manifest.name),
           origin: 'pack',
           format: 'musicxml',
           score,
@@ -209,7 +229,7 @@ export function buildLibrary(manifests: Array<{ path: string; data: unknown }>, 
           measures: score.measures.length,
         });
       } catch (err) {
-        errors.push(`Pacchetto ${manifest.id}, brano "${entry.title}": ${err instanceof Error ? err.message : String(err)}`);
+        errors.push(fmt('Pacchetto {0}, brano "{1}": {2}', manifest.id, entry.title, err instanceof Error ? err.message : String(err)));
       }
     }
   }
@@ -219,32 +239,52 @@ export function buildLibrary(manifests: Array<{ path: string; data: unknown }>, 
 /** Prefisso degli id dei brani importati dall'utente: non può coincidere con un pacchetto. */
 export const IMPORTED_PREFIX = 'imported/';
 
+const upgraded = new WeakMap<Score, Score>();
+/** I MIDI importati con le versioni precedenti ricevono lo spartito senza doverli reimportare. */
+function readable(score: Score): Score {
+  if (score.origin !== 'midi' || score.notated) return score;
+  let next = upgraded.get(score);
+  if (!next) {
+    try {
+      next = upgradeMidiScore(score);
+    } catch {
+      next = score;
+    }
+    upgraded.set(score, next);
+  }
+  return next;
+}
+
 /** Un file importato dall'utente, visto come brano della libreria. */
 export function libraryPieceFromImported(item: {
   id: string;
   title: string;
-  format: 'musicxml' | 'midi';
+  format: 'musicxml' | 'midi' | 'audio';
   fileName: string;
   score: Score;
 }): LibraryPiece {
+  const score = readable(item.score);
+  const difficulty = difficultyOf(score);
   return {
     id: `${IMPORTED_PREFIX}${item.id}`,
     title: item.title,
-    author: item.score.composer ?? 'Autore non indicato',
-    level: null,
-    skills: [],
-    source: `File locale: ${item.fileName}`,
-    license: 'File dell’utente: resta su questo dispositivo',
-    arrangement: 'Non verificato dall’app',
+    author: score.composer ?? tr('Autore non indicato'),
+    level: difficulty.level,
+    levelEstimated: true,
+    levelReasons: difficulty.reasons,
+    skills: difficulty.skills,
+    source: tr('File locale: {0}', item.fileName),
+    license: tr('File dell’utente: resta su questo dispositivo'),
+    arrangement: tr('Non verificato dall’app'),
     description: '',
     packId: null,
-    packName: 'Importati',
+    packName: tr('Importati'),
     origin: 'imported',
     format: item.format,
-    score: item.score,
-    twoHands: hasBothHands(item.score),
-    durationSec: durationSeconds(item.score),
-    measures: item.score.measures.length,
+    score,
+    twoHands: hasBothHands(score),
+    durationSec: durationSeconds(score),
+    measures: score.measures.length,
   };
 }
 

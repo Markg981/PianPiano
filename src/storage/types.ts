@@ -1,10 +1,20 @@
+import type { CourseState } from '../course/journey';
 import type { AttemptResult, GuideView, PracticeMode } from '../engine/types';
 import type { InstrumentProfile } from '../instruments/profile';
 import type { Hand, HandSelection, Score } from '../music/model';
+import type { AidLevel } from '../training/aids';
+import type { DailyItem } from '../training/daily';
+import type { Touch } from '../training/dynamics';
+import type { EarKind } from '../training/ear';
+import type { ReviewItem } from '../training/review';
+import type { SightState } from '../training/sight';
 import type { NoteNaming } from '../music/pitch';
 
-/** Fascia d'età: serve solo ad adattare tono e durata delle sessioni. Mai la data di nascita. */
-export type AgeBand = 'child' | 'teen' | 'adult';
+/**
+ * Fascia d'età: decide com'è fatto il percorso (vedi course/ages). Mai la data di nascita.
+ * 'little' = 4–6 anni, non legge ancora; 'child' = 7–11; 'teen' = 12–17.
+ */
+export type AgeBand = 'little' | 'child' | 'teen' | 'adult';
 export type Experience = 'none' | 'some' | 'returning' | 'reader';
 export type Goal = 'songs' | 'reading' | 'accompany' | 'explore';
 
@@ -33,9 +43,23 @@ export interface PracticePrefs {
   view: GuideView;
   labels: KeyLabelMode;
   showFingering: boolean;
+  /** Mani disegnate sulla tastiera. Assente nei profili creati prima: vale come attivo. */
+  showHands?: boolean;
   metronome: boolean;
+  /** Quanti aiuti mostrare. Assente: tutti. */
+  aid?: AidLevel;
+  /** Batteria, basso e accordi in «A tempo». */
+  backing?: boolean;
+  /** Voce che legge le istruzioni nel viaggio dei bambini. Assente: attiva. */
+  voice?: boolean;
+  /** Nome della voce italiana scelta. Assente: la prima disponibile. */
+  voiceName?: string;
+  /** Velocità della voce (vedi VOICE_RATES). Assente: normale. */
+  voiceRate?: number;
   /** Suono dell'app quando si preme un tasto (da spegnere se la tastiera suona già da sola). */
   keySound: boolean;
+  /** Timbro dell'app. Assente: pianoforte campionato. */
+  sound?: 'piano' | 'synth';
 }
 
 export interface LearnerProfile {
@@ -52,6 +76,13 @@ export interface LearnerProfile {
   activeInstrumentId: string | null;
   assessment: AssessmentOutcome | null;
   favorites: string[];
+  training?: TrainingState;
+  /** Viaggio dei bambini al posto dell'app completa. Assente: lo decide la fascia d'età. */
+  kidMode?: boolean;
+  /** Stelle e figurine del viaggio dei bambini. */
+  course?: CourseState;
+  /** Traguardi raggiunti: identificatore → momento in cui è successo. */
+  milestones?: Record<string, number>;
   createdAt: number;
   updatedAt: number;
 }
@@ -85,9 +116,40 @@ export interface PieceProgress {
   /** Mani corrette dall'utente, per pentagramma. */
   handOverrides: Record<number, Hand> | null;
   lastPlayedAt: number;
+  /** Passaggi da ripassare (vedi training/review). */
+  reviews?: ReviewItem[];
+  /** Tappe superate in «Impara a pezzi». */
+  learn?: { done: string[] };
 }
 
-export type AttemptTargetKind = 'piece' | 'lesson' | 'assessment';
+/** Esercizi fuori dai brani: livelli raggiunti e scaletta del giorno. */
+export interface TrainingState {
+  sight?: SightState;
+  ear?: Partial<Record<EarKind, number>>;
+  /** Velocità più alta superata per ogni esercizio di tecnica. */
+  technique?: Record<string, number>;
+  touch?: Touch;
+  rhythm?: number;
+  daily?: { day: string; items: DailyItem[]; done: string[] };
+  /** Giorni in cui si è suonato, dal più recente (al massimo 60). */
+  days?: string[];
+}
+
+/** Esecuzione registrata: solo note, niente audio. */
+export interface Recording {
+  id: string;
+  profileId: string;
+  /** null per le improvvisazioni libere. */
+  pieceId: string | null;
+  title: string;
+  at: number;
+  durationSec: number;
+  /** [inizio in secondi, durata, tasto MIDI, velocity] */
+  notes: Array<[number, number, number, number]>;
+}
+
+/** 'training': allenamento, ripasso e tappe di «Impara a pezzi» (battute numerate dal passaggio). */
+export type AttemptTargetKind = 'piece' | 'lesson' | 'assessment' | 'training';
 
 export interface AttemptRecord {
   id: string;
@@ -105,7 +167,7 @@ export interface ImportedPiece {
   id: string;
   profileId: string;
   title: string;
-  format: 'musicxml' | 'midi';
+  format: 'musicxml' | 'midi' | 'audio';
   fileName: string;
   addedAt: number;
   /** Modello normalizzato: lo spartito viene sempre ridisegnato da qui. */
@@ -125,4 +187,5 @@ export interface BackupData {
   pieceProgress: PieceProgress[];
   attempts: AttemptRecord[];
   importedPieces: ImportedPiece[];
+  recordings?: Recording[];
 }

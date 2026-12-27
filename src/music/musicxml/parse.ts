@@ -15,6 +15,7 @@ import {
   type Step,
 } from '../model';
 import { pitchToMidi, STEPS } from '../pitch';
+import { tr } from '../../i18n';
 
 /**
  * Importazione MusicXML non compresso (score-partwise).
@@ -87,6 +88,9 @@ interface RawNote {
   dots: number;
   fingering?: number;
   tuplet?: { actual: number; normal: number };
+  staccato?: boolean;
+  slurStart?: boolean;
+  slurStop?: boolean;
 }
 
 interface RawMeasure {
@@ -136,49 +140,49 @@ export function parseMusicXml(xml: string, options: ParseOptions = {}): Score {
   if (xml.length > IMPORT_LIMITS.maxFileBytes) {
     throw new ImportError(
       'too-large',
-      `Il file supera il limite di ${Math.round(IMPORT_LIMITS.maxFileBytes / 1024 / 1024)} MB.`,
+      tr('Il file supera il limite di {0} MB.', Math.round(IMPORT_LIMITS.maxFileBytes / 1024 / 1024)),
     );
   }
   if (xml.startsWith('PK')) {
     throw new ImportError(
       'compressed-mxl',
-      'Questo è un file MusicXML compresso (.mxl), non ancora supportato. Esporta il brano come MusicXML non compresso (.musicxml o .xml).',
+      tr('Questo è un archivio compresso, non un MusicXML. Se è un file .mxl, controlla che il nome finisca con .mxl e riprova.'),
     );
   }
   const trimmed = xml.replace(/^﻿/, '').trimStart();
   if (!trimmed.startsWith('<')) {
-    throw new ImportError('invalid-xml', 'Il file non contiene XML valido.');
+    throw new ImportError('invalid-xml', tr('Il file non contiene XML valido.'));
   }
 
   let doc: Document;
   try {
     doc = new DOMParser().parseFromString(trimmed, 'application/xml');
   } catch {
-    throw new ImportError('invalid-xml', 'Il file non contiene XML valido.');
+    throw new ImportError('invalid-xml', tr('Il file non contiene XML valido.'));
   }
   const root = doc.documentElement;
   if (!root || doc.getElementsByTagName('parsererror').length > 0) {
-    throw new ImportError('invalid-xml', 'Il file non contiene XML valido: controlla che non sia troncato o danneggiato.');
+    throw new ImportError('invalid-xml', tr('Il file non contiene XML valido: controlla che non sia troncato o danneggiato.'));
   }
   if (root.tagName === 'score-timewise') {
     throw new ImportError(
       'timewise',
-      'Il file usa il formato MusicXML "timewise", non supportato. Esportalo come "partwise" (è il formato predefinito di quasi tutti i programmi).',
+      tr('Il file usa il formato MusicXML "timewise", non supportato. Esportalo come "partwise" (è il formato predefinito di quasi tutti i programmi).'),
     );
   }
   if (root.tagName !== 'score-partwise') {
-    throw new ImportError('not-musicxml', 'Il file è XML ma non è uno spartito MusicXML (manca l\'elemento score-partwise).');
+    throw new ImportError('not-musicxml', tr('Il file è XML ma non è uno spartito MusicXML (manca l\'elemento score-partwise).'));
   }
 
   const issues = new IssueBag();
   const partEls = children(root, 'part');
-  if (partEls.length === 0) throw new ImportError('no-parts', 'Lo spartito non contiene parti.');
+  if (partEls.length === 0) throw new ImportError('no-parts', tr('Lo spartito non contiene parti.'));
   if (partEls.length > IMPORT_LIMITS.maxParts) {
-    throw new ImportError('too-complex', `Lo spartito contiene ${partEls.length} parti: il limite è ${IMPORT_LIMITS.maxParts}.`);
+    throw new ImportError('too-complex', tr('Lo spartito contiene {0} parti: il limite è {1}.', partEls.length, IMPORT_LIMITS.maxParts));
   }
   const measureCount = Math.max(...partEls.map((p) => children(p, 'measure').length));
   if (measureCount > IMPORT_LIMITS.maxMeasures) {
-    throw new ImportError('too-complex', `Lo spartito ha ${measureCount} battute: il limite è ${IMPORT_LIMITS.maxMeasures}.`);
+    throw new ImportError('too-complex', tr('Lo spartito ha {0} battute: il limite è {1}.', measureCount, IMPORT_LIMITS.maxMeasures));
   }
 
   const partNames = new Map<string, string>();
@@ -197,7 +201,7 @@ export function parseMusicXml(xml: string, options: ParseOptions = {}): Score {
 
   // --- Scelta delle parti da usare ---------------------------------------
   const withNotes = rawParts.filter((p) => p.notes.some((n) => !n.rest));
-  if (withNotes.length === 0) throw new ImportError('no-notes', 'Lo spartito non contiene note suonabili.');
+  if (withNotes.length === 0) throw new ImportError('no-notes', tr('Lo spartito non contiene note suonabili.'));
 
   let selected: RawPart[];
   const grand = withNotes.find((p) => p.staves >= 2);
@@ -209,18 +213,18 @@ export function parseMusicXml(xml: string, options: ParseOptions = {}): Score {
     selected = [withNotes[0]];
   }
   if (selected.length < withNotes.length) {
-    const used = selected.map((p) => p.name || `parte ${p.index + 1}`).join(', ');
+    const used = selected.map((p) => p.name || tr('parte {0}', p.index + 1)).join(', ');
     issues.add({
       code: 'parts-ignored',
       severity: 'warning',
-      message: `Il file contiene ${withNotes.length} parti: viene usata solo ${used}. Le altre parti non sono mostrate né valutate.`,
+      message: tr('Il file contiene {0} parti: viene usata solo {1}. Le altre parti non sono mostrate né valutate.', withNotes.length, used),
     });
   }
   if (selected.some((p) => p.staves > 2)) {
     issues.add({
       code: 'extra-staves',
       severity: 'warning',
-      message: 'La parte ha più di due pentagrammi: vengono usati solo i primi due.',
+      message: tr('La parte ha più di due pentagrammi: vengono usati solo i primi due.'),
     });
   }
 
@@ -262,8 +266,10 @@ export function parseMusicXml(xml: string, options: ParseOptions = {}): Score {
     severity: 'info',
     message:
       staves.length === 2
-        ? 'Le mani sono state assegnate in base al pentagramma (superiore = destra, inferiore = sinistra). Se non è corretto, puoi scambiarle nelle opzioni di pratica.'
-        : `La mano (${staves[0].hand === 'R' ? 'destra' : 'sinistra'}) è stata dedotta dalla chiave. Puoi cambiarla nelle opzioni di pratica.`,
+        ? tr('Le mani sono state assegnate in base al pentagramma (superiore = destra, inferiore = sinistra). Se non è corretto, puoi scambiarle nelle opzioni di pratica.')
+        : staves[0].hand === 'R'
+          ? tr('La mano (destra) è stata dedotta dalla chiave. Puoi cambiarla nelle opzioni di pratica.')
+          : tr('La mano (sinistra) è stata dedotta dalla chiave. Puoi cambiarla nelle opzioni di pratica.'),
   });
 
   // --- Battute ------------------------------------------------------------
@@ -321,23 +327,26 @@ export function parseMusicXml(xml: string, options: ParseOptions = {}): Score {
         dots: r.dots,
         fingering: r.fingering,
         tuplet: r.tuplet,
+        ...(r.staccato ? { staccato: true } : {}),
+        ...(r.slurStart ? { slurStart: true } : {}),
+        ...(r.slurStop ? { slurStop: true } : {}),
       });
     }
   }
   if (notes.length > IMPORT_LIMITS.maxNotes) {
-    throw new ImportError('too-complex', `Lo spartito contiene ${notes.length} note e pause: il limite è ${IMPORT_LIMITS.maxNotes}.`);
+    throw new ImportError('too-complex', tr('Lo spartito contiene {0} note e pause: il limite è {1}.', notes.length, IMPORT_LIMITS.maxNotes));
   }
   notes.sort((a, b) => a.onset - b.onset || a.staff - b.staff || (a.midi ?? -1) - (b.midi ?? -1));
   resolveTies(notes, issues, measures);
 
   const outOfMidi = notes.some((n) => n.midi !== undefined && (n.midi < 0 || n.midi > 127));
-  if (outOfMidi) throw new ImportError('too-complex', 'Lo spartito contiene note fuori dall\'intervallo MIDI 0–127.');
+  if (outOfMidi) throw new ImportError('too-complex', tr('Lo spartito contiene note fuori dall\'intervallo MIDI 0–127.'));
 
   const title =
     text(child(child(root, 'work') ?? root, 'work-title')) ||
     text(child(root, 'movement-title')) ||
     options.fallbackTitle ||
-    'Brano senza titolo';
+    tr('Brano senza titolo');
   const identification = child(root, 'identification');
   const composer = identification
     ? text(children(identification, 'creator').find((c) => (c.getAttribute('type') ?? 'composer') === 'composer'))
@@ -348,7 +357,7 @@ export function parseMusicXml(xml: string, options: ParseOptions = {}): Score {
     issues.add({
       code: 'no-key',
       severity: 'info',
-      message: 'Il file non dichiara una tonalità: i gradi della scala 1–7 non sono disponibili, vengono usati i nomi delle note.',
+      message: tr('Il file non dichiara una tonalità: i gradi della scala 1–7 non sono disponibili, vengono usati i nomi delle note.'),
     });
   }
 
@@ -415,7 +424,7 @@ function readPart(
                   issues.add({
                     code: 'key-mode',
                     severity: 'info',
-                    message: `Il modo "${modeText}" non è maggiore o minore: i gradi della scala non sono disponibili.`,
+                    message: tr('Il modo "{0}" non è maggiore o minore: i gradi della scala non sono disponibili.', modeText),
                   });
                 }
               } else if (header.key.fifths !== Math.round(fifths) && index === 0) {
@@ -424,7 +433,7 @@ function readPart(
                   code: 'key-change',
                   severity: 'warning',
                   message:
-                    'Il brano cambia tonalità: lo spartito mostra l\'armatura iniziale con le alterazioni scritte nota per nota, e i gradi della scala non sono disponibili.',
+                    tr('Il brano cambia tonalità: lo spartito mostra l\'armatura iniziale con le alterazioni scritte nota per nota, e i gradi della scala non sono disponibili.'),
                   measures: [measureNo],
                 });
               }
@@ -432,7 +441,7 @@ function readPart(
               issues.add({
                 code: 'key-nonstandard',
                 severity: 'info',
-                message: 'Armatura di chiave non standard: vengono usati i nomi delle note.',
+                message: tr('Armatura di chiave non standard: vengono usati i nomi delle note.'),
               });
             }
           }
@@ -447,7 +456,7 @@ function readPart(
               issues.add({
                 code: 'time-nonstandard',
                 severity: 'warning',
-                message: 'Indicazione di tempo non standard: viene mantenuto il metro precedente.',
+                message: tr('Indicazione di tempo non standard: viene mantenuto il metro precedente.'),
                 measures: [measureNo],
               });
             }
@@ -462,14 +471,14 @@ function readPart(
                 issues.add({
                   code: 'clef-other',
                   severity: 'warning',
-                  message: `Chiave "${sign || '?'}" non supportata: lo spartito usa la chiave di violino.`,
+                  message: tr('Chiave "{0}" non supportata: lo spartito usa la chiave di violino.', sign || '?'),
                 });
               }
             } else if (part.clefs.get(staffNo) !== clef) {
               issues.add({
                 code: 'clef-change',
                 severity: 'info',
-                message: 'Il brano cambia chiave durante l\'esecuzione: lo spartito mantiene la chiave iniziale.',
+                message: tr('Il brano cambia chiave durante l\'esecuzione: lo spartito mantiene la chiave iniziale.'),
                 measures: [measureNo],
               });
             }
@@ -478,7 +487,7 @@ function readPart(
             issues.add({
               code: 'transposing-part',
               severity: 'warning',
-              message: 'La parte è scritta per uno strumento traspositore: vengono usate le altezze scritte.',
+              message: tr('La parte è scritta per uno strumento traspositore: vengono usate le altezze scritte.'),
             });
           }
           break;
@@ -488,7 +497,7 @@ function readPart(
             issues.add({
               code: 'grace-notes',
               severity: 'info',
-              message: 'Le acciaccature e gli abbellimenti non sono mostrati né valutati.',
+              message: tr('Le acciaccature e gli abbellimenti non sono mostrati né valutati.'),
               measures: [measureNo],
             });
             break;
@@ -508,7 +517,7 @@ function readPart(
             issues.add({
               code: 'unpitched',
               severity: 'warning',
-              message: 'Le note senza altezza (percussioni) sono ignorate.',
+              message: tr('Le note senza altezza (percussioni) sono ignorate.'),
               measures: [measureNo],
             });
             break;
@@ -522,7 +531,7 @@ function readPart(
               issues.add({
                 code: 'bad-pitch',
                 severity: 'warning',
-                message: 'Alcune note hanno un\'altezza non valida e sono state ignorate.',
+                message: tr('Alcune note hanno un\'altezza non valida e sono state ignorate.'),
                 measures: [measureNo],
               });
               break;
@@ -531,7 +540,7 @@ function readPart(
               issues.add({
                 code: 'microtones',
                 severity: 'warning',
-                message: 'Le alterazioni microtonali sono arrotondate al semitono più vicino.',
+                message: tr('Le alterazioni microtonali sono arrotondate al semitono più vicino.'),
                 measures: [measureNo],
               });
             }
@@ -551,14 +560,27 @@ function readPart(
             issues.add({
               code: 'tuplets',
               severity: 'info',
-              message: 'Il brano contiene gruppi irregolari (es. terzine): sono valutati correttamente, ma la loro grafia sullo spartito può risultare semplificata.',
+              message: tr('Il brano contiene gruppi irregolari (es. terzine): sono valutati correttamente, ma la loro grafia sullo spartito può risultare semplificata.'),
             });
           }
           let fingering: number | undefined;
+          let staccato = false;
+          let slurStart = false;
+          let slurStop = false;
           for (const notations of children(el, 'notations')) {
             for (const technical of children(notations, 'technical')) {
               const f = parseInt(text(child(technical, 'fingering')), 10);
               if (f >= 1 && f <= 5) fingering = f;
+            }
+            for (const articulations of children(notations, 'articulations')) {
+              if (child(articulations, 'staccato') || child(articulations, 'staccatissimo')) staccato = true;
+            }
+            // Un solo livello di archi: quelli annidati (number 2, 3…) non vengono riportati.
+            for (const slur of children(notations, 'slur')) {
+              if ((slur.getAttribute('number') ?? '1') !== '1') continue;
+              const kind = slur.getAttribute('type');
+              if (kind === 'start') slurStart = true;
+              else if (kind === 'stop') slurStop = true;
             }
           }
           part.notes.push({
@@ -576,6 +598,9 @@ function readPart(
             dots: children(el, 'dot').length,
             fingering,
             tuplet,
+            staccato: !restEl && staccato,
+            slurStart: !restEl && slurStart,
+            slurStop: !restEl && slurStop,
           });
           break;
         }
@@ -591,7 +616,7 @@ function readPart(
             issues.add({
               code: 'repeats',
               severity: 'sequence',
-              message: 'Il brano contiene ritornelli, che Pianova non esegue: le battute vengono proposte una sola volta, nell\'ordine in cui sono scritte.',
+              message: tr('Il brano contiene ritornelli, che PianPiano non esegue: le battute vengono proposte una sola volta, nell\'ordine in cui sono scritte.'),
               measures: [measureNo],
             });
           }
@@ -599,7 +624,7 @@ function readPart(
             issues.add({
               code: 'endings',
               severity: 'sequence',
-              message: 'Il brano contiene finali alternativi (prima e seconda volta), che non sono gestiti: verrebbero suonati entrambi di seguito.',
+              message: tr('Il brano contiene finali alternativi (prima e seconda volta), che non sono gestiti: verrebbero suonati entrambi di seguito.'),
               measures: [measureNo],
             });
           }
@@ -620,7 +645,7 @@ function readPart(
             issues.add({
               code: 'jumps',
               severity: 'sequence',
-              message: 'Il brano contiene salti (D.C., D.S., Segno, Coda o Fine), che non sono gestiti: l\'ordine di esecuzione reale è diverso da quello scritto.',
+              message: tr('Il brano contiene salti (D.C., D.S., Segno, Coda o Fine), che non sono gestiti: l\'ordine di esecuzione reale è diverso da quello scritto.'),
               measures: [measureNo],
             });
           }
@@ -669,7 +694,7 @@ function readTempo(
     issues.add({
       code: 'tempo-change',
       severity: 'info',
-      message: 'Il brano cambia velocità durante l\'esecuzione: nella pratica viene usato un unico tempo, che scegli tu.',
+      message: tr('Il brano cambia velocità durante l\'esecuzione: nella pratica viene usato un unico tempo, che scegli tu.'),
       measures: [measureNo],
     });
   }
@@ -699,7 +724,7 @@ function resolveTies(notes: ScoreNote[], issues: IssueBag, measures: Measure[]):
       issues.add({
         code: 'orphan-tie',
         severity: 'warning',
-        message: 'Alcune legature di valore non hanno una nota di partenza corrispondente: quelle note sono trattate come attacchi normali.',
+        message: tr('Alcune legature di valore non hanno una nota di partenza corrispondente: quelle note sono trattate come attacchi normali.'),
         measures: [measures[n.measureIndex]?.number ?? n.measureIndex + 1],
       });
     }

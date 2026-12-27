@@ -14,11 +14,17 @@ import { Synth } from '../audio/synth';
 import { libraryPieceFromImported, loadPacks, type LibraryPiece } from '../content/packs';
 import type { AttemptResult } from '../engine/types';
 import { instrumentRange, type InstrumentProfile } from '../instruments/profile';
+import { LedClient } from '../leds/client';
+import { defaultLedSettings, type LedSettings } from '../leds/frame';
+import { browserMicProvider } from '../mic/capture';
+import { MicManager, type MicState } from '../mic/manager';
+import { defaultMicSettings, normalizeMicSettings, type MicSettings } from '../mic/settings';
 import { browserMidiProvider } from '../midi/access';
 import { NoteInputHub } from '../midi/input';
 import { MidiManager, type MidiState } from '../midi/manager';
+import { localDay, type DailyKind } from '../training/daily';
 import type { KeyRange } from '../music/range';
-import { Repository, createProfile as buildProfile, type NewProfileInput } from '../storage/repository';
+import { MAX_RECORDINGS_PER_PROFILE, Repository, createProfile as buildProfile, type NewProfileInput } from '../storage/repository';
 import type {
   AttemptRecord,
   AttemptTargetKind,
@@ -26,7 +32,15 @@ import type {
   LearnerProfile,
   LessonProgress,
   PieceProgress,
+  Recording,
+  TrainingState,
 } from '../storage/types';
+
+import { setSpeechListener } from './kid/voice';
+import { hashToRoute, routeToHash } from './routes';
+import { tr } from '../i18n';
+
+export type TrainTab = 'sight' | 'ear' | 'technique' | 'accompany' | 'dynamics' | 'rhythm' | 'recordings';
 
 export type Route =
   | { name: 'dashboard' }
@@ -34,16 +48,45 @@ export type Route =
   | { name: 'lesson'; id: string }
   | { name: 'library' }
   | { name: 'practice'; pieceId: string; preset?: Suggestion['action'] }
+  | { name: 'learn'; pieceId: string }
+  | { name: 'review' }
+  | { name: 'train'; tab?: TrainTab; pieceId?: string }
   | { name: 'progress' }
   | { name: 'instrument' }
   | { name: 'settings' }
   | { name: 'onboarding' }
   | { name: 'assessment' };
 
-// Un solo ingresso note, un solo gestore MIDI e un solo sintetizzatore per tutta l'app.
+// Un solo ingresso note, un solo gestore MIDI, un solo ascolto dal microfono e un solo sintetizzatore per tutta l'app.
 const hub = new NoteInputHub();
 const manager = new MidiManager(browserMidiProvider, hub);
 const synth = new Synth();
+// Il microfono usa lo stesso orologio audio dei suoni dell'app: così sa quando è l'app a suonare.
+const micManager = new MicManager(browserMicProvider, hub, () => synth.ensure());
+synth.onOutput = (sound) => micManager.appSound(sound);
+setSpeechListener((speaking) => (speaking ? micManager.holdMute('voice', 30_000) : micManager.releaseMute('voice')));
+const ledClient = new LedClient();
+/** La striscia è collegata a questo computer, non all'allievo: vale per tutti i profili. */
+const LED_META = 'ledSettings';
+/** Anche il microfono è di questo dispositivo. */
+const MIC_META = 'micSettings';
+
+/**
+ * Il primo tocco o tasto premuto nella pagina: prima di allora il browser non lascia partire
+ * l'audio, quindi nemmeno l'ascolto dal microfono.
+ */
+const firstGesture: Promise<void> =
+  typeof window === 'undefined'
+    ? Promise.resolve()
+    : new Promise((resolve) => {
+        const done = () => {
+          window.removeEventListener('pointerdown', done, true);
+          window.removeEventListener('keydown', done, true);
+          resolve();
+        };
+        window.addEventListener('pointerdown', done, true);
+        window.addEventListener('keydown', done, true);
+      });
 
 const DEFAULT_RANGE: KeyRange = { lowest: 36, highest: 96 };
 const ATTEMPTS_IN_MEMORY = 200;
@@ -61,12 +104,23 @@ export interface AppContextValue {
   pieceProgress: PieceProgress[];
   attempts: AttemptRecord[];
   imported: ImportedPiece[];
+  recordings: Recording[];
   library: LibraryPiece[];
   packErrors: string[];
   hub: NoteInputHub;
   manager: MidiManager;
   synth: Synth;
+  leds: LedSettings;
+  ledClient: LedClient;
+  updateLeds: (patch: Partial<LedSettings>) => Promise<void>;
   midi: MidiState;
+  micManager: MicManager;
+  /** Stato dell'ascolto dal microfono. */
+  mic: MicState;
+  micSettings: MicSettings;
+  updateMic: (patch: Partial<MicSettings>) => Promise<void>;
+  /** L'app sente lo strumento vero: tastiera collegata col cavo oppure microfono in ascolto. */
+  hears: boolean;
   route: Route;
   navigate: (route: Route) => void;
   createProfile: (input: NewProfileInput) => Promise<LearnerProfile>;
@@ -81,6 +135,12 @@ export interface AppContextValue {
   savePieceProgress: (progress: PieceProgress) => Promise<void>;
   saveImported: (piece: ImportedPiece) => Promise<void>;
   deleteImported: (id: string) => Promise<void>;
+  saveRecording: (recording: Recording) => Promise<void>;
+  deleteRecording: (id: string) => Promise<void>;
+  /** Aggiorna i livelli di allenamento; segna anche che oggi si è suonato. */
+  updateTraining: (patch: Partial<TrainingState>) => Promise<void>;
+  /** Spunta una voce della sessione del giorno, se c'è. Lezioni e brani contano solo se sono quelli proposti. */
+  completeDaily: (kind: DailyKind, targetId?: string) => void;
   reload: () => Promise<void>;
 }
 
@@ -107,7 +167,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [pieceProgress, setPieceProgress] = useState<PieceProgress[]>([]);
   const [attempts, setAttempts] = useState<AttemptRecord[]>([]);
   const [imported, setImported] = useState<ImportedPiece[]>([]);
-  const [route, setRoute] = useState<Route>({ name: 'dashboard' });
+  const [recordings, setRecordings] = useState<Recording[]>([]);
+  const [savedLeds, setSavedLeds] = useState<Partial<LedSettings>>({});
+  const savedLedsRef = useRef<Partial<LedSettings>>({});
+  const [micSettings, setMicSettings] = useState<MicSettings>(defaultMicSettings);
+  const micSettingsRef = useRef(micSettings);
+  const [route, setRoute] = useState<Route>(() => hashToRoute(window.location.hash) ?? { name: 'dashboard' });
 
   const repoRef = useRef<Repository | null>(null);
   const profileRef = useRef<LearnerProfile | null>(null);
@@ -115,6 +180,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const keySoundRef = useRef(false);
 
   const midi = useSyncExternalStore(manager.subscribe, manager.getState);
+  const mic = useSyncExternalStore(micManager.subscribe, micManager.getState);
   const packs = useMemo(() => loadPacks(), []);
 
   const profile = useMemo(() => profiles.find((p) => p.id === profileId) ?? null, [profiles, profileId]);
@@ -125,10 +191,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const range = useMemo<KeyRange>(() => (instrument ? instrumentRange(instrument) : DEFAULT_RANGE), [instrument]);
   const library = useMemo(() => [...packs.pieces, ...imported.map(libraryPieceFromImported)], [packs, imported]);
 
+  const leds = useMemo<LedSettings>(() => ({ ...defaultLedSettings(range), ...savedLeds }), [range, savedLeds]);
+  useEffect(() => ledClient.configure(leds.enabled ? leds.url : null, leds.ledCount, leds.code ?? ''), [leds.enabled, leds.url, leds.ledCount, leds.code]);
+
   useEffect(() => {
     profileRef.current = profile;
     keySoundRef.current = profile?.prefs.keySound ?? false;
   }, [profile]);
+
+  // Timbro scelto nel profilo e campioni limitati all'estensione dello strumento.
+  const soundKind = profile?.prefs.sound ?? 'piano';
+  useEffect(() => synth.setSound(soundKind), [soundKind]);
+  useEffect(() => synth.setRange(range.lowest, range.highest), [range.lowest, range.highest]);
 
   const clearProfileData = useCallback(() => {
     loadToken.current++;
@@ -137,16 +211,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPieceProgress([]);
     setAttempts([]);
     setImported([]);
+    setRecordings([]);
   }, []);
 
   const loadProfileData = useCallback(async (r: Repository, id: string) => {
     const token = ++loadToken.current;
-    const [ins, lessons, pieces, att, imp] = await Promise.all([
+    const [ins, lessons, pieces, att, imp, rec] = await Promise.all([
       r.listInstruments(id),
       r.listLessonProgress(id),
       r.listPieceProgress(id),
       r.listAttempts(id, { limit: ATTEMPTS_IN_MEMORY }),
       r.listImported(id),
+      r.listRecordings(id),
     ]);
     if (token !== loadToken.current) return;
     setInstruments(ins);
@@ -154,6 +230,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPieceProgress(pieces);
     setAttempts(att);
     setImported(imp);
+    setRecordings(rec);
   }, []);
 
   // Apertura dell'archivio locale.
@@ -170,7 +247,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         opened = r;
         const list = await r.listProfiles();
         const last = await r.getMeta<string>('lastProfileId');
+        const ledMeta = await r.getMeta<Partial<LedSettings>>(LED_META);
+        const micMeta = await r.getMeta<Partial<MicSettings>>(MIC_META);
         if (!alive) return;
+        savedLedsRef.current = ledMeta ?? {};
+        setSavedLeds(savedLedsRef.current);
+        micSettingsRef.current = normalizeMicSettings(micMeta);
+        setMicSettings(micSettingsRef.current);
         const current = list.find((p) => p.id === last) ?? list[0] ?? null;
         repoRef.current = r;
         setRepo(r);
@@ -214,12 +297,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [ready]);
 
+  // Microfono: impostazioni di ascolto ed estensione dello strumento.
+  useEffect(() => {
+    micManager.configure({
+      sensitivity: micSettings.sensitivity,
+      headphones: micSettings.headphones,
+      deviceId: micSettings.deviceId,
+      tuningCents: micSettings.tuningCents,
+      lowest: range.lowest,
+      highest: range.highest,
+    });
+  }, [micSettings.sensitivity, micSettings.headphones, micSettings.deviceId, micSettings.tuningCents, range.lowest, range.highest]);
+
+  // Il microfono ascolta solo se è stato scelto e non c'è una tastiera collegata col cavo:
+  // altrimenti ogni nota arriverebbe due volte.
+  const micWanted = ready && micSettings.enabled && !midi.connected;
+  useEffect(() => {
+    if (!micWanted) {
+      micManager.stop();
+      return;
+    }
+    let cancelled = false;
+    void firstGesture.then(() => {
+      if (!cancelled) void micManager.start();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [micWanted]);
+
   // Suono dell'app: le note demo suonano sempre, quelle MIDI solo se richiesto nelle preferenze.
+  // Quelle sentite dal microfono mai: lo strumento ha già suonato, e l'app sentirebbe se stessa.
   useEffect(
     () =>
       hub.onNote((e) => {
         if (e.type === 'noteOn') {
-          if (e.source === 'demo' || keySoundRef.current) {
+          if (e.source === 'demo' || (e.source === 'midi' && keySoundRef.current)) {
             synth.ensure();
             synth.noteOn(e.midi, e.velocity);
           }
@@ -230,14 +343,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const routeRef = useRef(route);
+  routeRef.current = route;
   const navigate = useCallback((next: Route) => {
+    const from = routeRef.current.name;
     setRoute(next);
+    // Una voce di cronologia per schermata: il tasto Indietro del browser torna a quella di prima.
+    // Le schermate di passaggio (nuovo profilo, valutazione) non ci restano: finite quelle, Indietro
+    // non deve riportare un bambino sul modulo del profilo.
+    const hash = routeToHash(next);
+    if ((window.location.hash || '#/') !== hash) {
+      const passing = from === 'onboarding' || from === 'assessment';
+      window.history[passing ? 'replaceState' : 'pushState'](null, '', hash);
+    }
     window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => setRoute(hashToRoute(window.location.hash) ?? { name: 'dashboard' });
+    // «hashchange» copre anche l'indirizzo modificato a mano nella barra del browser.
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('hashchange', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('hashchange', onPop);
+    };
   }, []);
 
   const need = (): Repository => {
     const r = repoRef.current;
-    if (!r) throw new Error('Archivio locale non disponibile');
+    if (!r) throw new Error(tr('Archivio locale non disponibile'));
     return r;
   };
 
@@ -275,6 +410,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setProfiles((list) => list.map((p) => (p.id === next.id ? next : p)));
     await need().saveProfile(next);
   }, []);
+
+  const updateTraining = useCallback(
+    async (patch: Partial<TrainingState>) => {
+      const old = profileRef.current?.training ?? {};
+      const today = localDay(Date.now());
+      const days = old.days?.[0] === today ? old.days : [today, ...(old.days ?? [])].slice(0, 60);
+      await updateProfile({ training: { ...old, days, ...patch } });
+    },
+    [updateProfile],
+  );
+
+  const completeDaily = useCallback(
+    (kind: DailyKind, targetId?: string) => {
+      const daily = profileRef.current?.training?.daily;
+      if (!daily || daily.day !== localDay(Date.now())) return;
+      const item = daily.items.find((i) => i.kind === kind);
+      if (!item || daily.done.includes(item.id)) return;
+      const wanted = 'pieceId' in item.target ? item.target.pieceId : 'id' in item.target ? item.target.id : undefined;
+      if (wanted !== undefined && wanted !== targetId) return;
+      void updateTraining({ daily: { ...daily, done: [...daily.done, item.id] } });
+    },
+    [updateTraining],
+  );
+
+  const updateLeds = useCallback(async (patch: Partial<LedSettings>) => {
+    savedLedsRef.current = { ...savedLedsRef.current, ...patch };
+    setSavedLeds(savedLedsRef.current);
+    await need().setMeta(LED_META, savedLedsRef.current);
+  }, []);
+
+  const updateMic = useCallback(async (patch: Partial<MicSettings>) => {
+    micSettingsRef.current = { ...micSettingsRef.current, ...patch };
+    setMicSettings(micSettingsRef.current);
+    await need().setMeta(MIC_META, micSettingsRef.current);
+  }, []);
+
+  // L'accordatura imparata ascoltando si conserva: alla prossima apertura si parte già da lì.
+  useEffect(() => micManager.onTuning((cents) => void updateMic({ tuningCents: cents }).catch(() => undefined)), [updateMic]);
 
   const deleteProfile = useCallback(
     async (id: string) => {
@@ -341,7 +514,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
     if (profileRef.current?.id !== record.profileId) return;
     setAttempts((list) => [record, ...list].slice(0, ATTEMPTS_IN_MEMORY));
-  }, []);
+    await updateTraining({});
+  }, [updateTraining]);
 
   const saveLessonProgress = useCallback(async (progress: LessonProgress) => {
     await need().saveLessonProgress(progress);
@@ -366,6 +540,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!current) return;
     await need().deleteImported(current.id, id);
     setImported((list) => list.filter((p) => p.id !== id));
+  }, []);
+
+  const saveRecording = useCallback(async (recording: Recording) => {
+    await need().saveRecording(recording);
+    if (profileRef.current?.id !== recording.profileId) return;
+    setRecordings((list) => [recording, ...list.filter((r) => r.id !== recording.id)].slice(0, MAX_RECORDINGS_PER_PROFILE));
+  }, []);
+
+  const deleteRecording = useCallback(async (id: string) => {
+    const current = profileRef.current;
+    if (!current) return;
+    await need().deleteRecording(current.id, id);
+    setRecordings((list) => list.filter((r) => r.id !== id));
   }, []);
 
   const reload = useCallback(async () => {
@@ -397,12 +584,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     pieceProgress,
     attempts,
     imported,
+    recordings,
     library,
     packErrors: packs.errors,
     hub,
     manager,
     synth,
+    leds,
+    ledClient,
+    updateLeds,
     midi,
+    micManager,
+    mic,
+    micSettings,
+    updateMic,
+    hears: midi.connected || mic.listening,
     route,
     navigate,
     createProfile,
@@ -417,6 +613,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     savePieceProgress,
     saveImported,
     deleteImported,
+    saveRecording,
+    deleteRecording,
+    updateTraining,
+    completeDaily,
     reload,
   };
 

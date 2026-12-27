@@ -1,0 +1,11 @@
+I file MP3 di questa cartella derivano dal Salamander Grand Piano V3 di Alexander Holm,
+distribuito con licenza Creative Commons Attribuzione 3.0 Unported (CC BY 3.0):
+https://creativecommons.org/licenses/by/3.0/
+
+Origine: https://github.com/sfzinstruments/SalamanderGrandPiano
+(raccolta originale: https://archive.org/details/SalamanderGrandPianoV3)
+
+Modifiche fatte per PianPiano con tools/piano-samples.py: scelti gli strati di tocco 5 («soft») e
+12 («loud»); tolto il silenzio iniziale; durata ridotta con una dissolvenza finale; volume portato
+allo stesso picco; da stereo a mono; convertiti in MP3 a 64 kbit/s; file rinominati con il numero
+MIDI della nota.
