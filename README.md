@@ -898,8 +898,8 @@ abbassa il risultato.
   serve prima di aprire i profili: non entra nella copia dei dati.
 - **Microfono**: se lo accendi, il suono è analizzato nel dispositivo e subito scartato; non
   viene registrato, salvato né inviato. L'app conserva solo le impostazioni di ascolto.
-- **Nessuna telemetria.** I collegamenti sono due, entrambi facoltativi: il servizio audio, sullo
-  stesso computer, e il Raspberry della striscia LED. Quest'ultimo resta nella rete di casa e trasmette solo numeri di LED e colori. Gli unici
+- **Nessuna telemetria.** I collegamenti sono tre, tutti facoltativi: gli account (vedi sotto), il servizio audio,
+  sullo stesso computer, e il Raspberry della striscia LED. Quest'ultimo resta nella rete di casa e trasmette solo numeri di LED e colori. Gli unici
   indirizzi esterni sono i link ai manuali Yamaha, che si aprono solo se li clicchi.
 - «Esporta tutti i dati» crea un file JSON con versione dello schema. Il ripristino valida
   il file prima di scrivere.
@@ -910,6 +910,16 @@ abbassa il risultato.
   ancora. È rimasto `pianova` solo il nome dell'archivio nel browser: cambiarlo farebbe sparire i
   dati di chi usa già l'app.
 
+### Account facoltativi
+
+Chi vuole può creare un account, uno per famiglia, e ritrovare gli stessi profili su PC e telefono. **Senza
+account non cambia nulla**: niente rete, niente dati raccolti. Usano Supabase (accesso e database Postgres);
+finché `src/account/config.ts` è vuoto non compaiono affatto. Come accenderli, che cosa si conserva e come sono
+protetti: [`supabase/README.md`](supabase/README.md).
+
+Un amministratore vede email, date e spazio occupato, può bloccare o eliminare un account, e **non** vede nomi
+dei profili né progressi. Ognuno può scaricare i propri dati ed eliminare l'account da solo.
+
 ## Architettura
 
 ```
@@ -919,6 +929,7 @@ src/
   midi/         messaggi MIDI, ingresso note, accesso Web MIDI, dispositivi simulati, demo
   mic/          ascolto dal microfono: spettro, riconoscimento delle note, cattura, gestione
   instruments/  preset (dati) e calibrazione
+  account/      accesso, sincronizzazione e unione dei dati (account facoltativi)
   transcribe/   dialogo con il servizio audio, arrangiamento in tre versioni; browser/ analisi nel dispositivo
   leds/         dai tasti ai LED, collegamento al Raspberry
   score/        corrispondenza tra posizione musicale e cursore dello spartito
@@ -942,12 +953,12 @@ MIDI, mai etichette di testo. Ingresso MIDI, microfono e orologio sono interfacc
 si usano dispositivi finti e un orologio simulato. Tastiera MIDI, microfono e tasti a schermo
 consegnano le note allo stesso punto (`NoteInputHub`), con la sorgente indicata.
 
-Stack: TypeScript, React 19, Vite 7, Vitest, `idb`. Nessun backend, niente Electron, cloud
-o autenticazione.
+Stack: TypeScript, React 19, Vite 8, Vitest, `idb`. Nessun backend
+obbligatorio e niente Electron; gli account facoltativi usano Supabase (`@supabase/auth-js`).
 
 ## Test automatici
 
-`npm test` esegue 527 test in 31 file. I servizi Python hanno i loro: `npm run audio -- --test`
+`npm test` esegue 557 test in 34 file. I servizi Python hanno i loro: `npm run audio -- --test`
 e `python -m unittest` in `pi/led-strip`.
 
 | File | Che cosa copre |
@@ -976,6 +987,8 @@ e `python -m unittest` in `pi/led-strip`.
 | `tests/piano.test.ts` | campioni presenti, nota più vicina, velocità di lettura, tocco, silenzio iniziale |
 | `tests/mic.test.ts` | spettro; note singole, attese, accordi, ribattute; ottave e tasti vicini non accettati; rumori e voce; clic del metronomo; altre frequenze di campionamento; strumento calante |
 | `tests/micManager.test.ts` | dall'audio alle note dell'app con l'istante giusto; suoni dell'app scartati; cuffia; permesso negato, microfono assente, occupato, scollegato; cambio di microfono; pratica «Aspetta che suoni» e «A tempo» con il ritardo del microfono |
+| `tests/account-db.test.ts` | regole di sicurezza degli account, provate su un Postgres vero (PGlite) con `supabase/schema.sql` |
+| `tests/account-sync.test.ts`, `tests/account.test.ts` | sincronizzazione tra più dispositivi, rete che cade, unione dei dati, link per email |
 | `tests/form.test.ts`, `tests/dynamics.test.ts` | ritornelli, prima e seconda volta, Da Capo, terzine; dinamica letta, scritta e misurata |
 | `tests/editions.test.ts` | ogni brano d'autore, nota per nota, contro l'edizione |
 | `tests/device.test.ts` | taratura del ritardo, ritmo settimanale, esportazione MIDI e WAV, schermo acceso |
@@ -1047,7 +1060,7 @@ si può avviare a mano dalla scheda Actions del repository («Run workflow»).
 - Pedale: né lezioni né valutazione. Legato, staccato e dinamica dal microfono.
 - Con il microfono: base musicale dagli altoparlanti, riconoscimento sicuro di ciò che si
   suona liberamente con due mani.
-- Sincronizzazione tra dispositivi, account, cloud.
+- Account insegnante, accesso con Google o altri, cambio dell'email dall'app.
 - Lingue che si scrivono da destra a sinistra.
 - Preset verificati per altri modelli.
 
@@ -1056,6 +1069,7 @@ si può avviare a mano dalla scheda Actions del repository («Run workflow»).
 - Modello della mano: `generic-hand` di WebXR Input Profiles, licenza MIT (`src/ui/hands3d/LICENSE-hand.md`).
 - Carattere Instrument Sans, licenza SIL OFL 1.1 (`src/assets/fonts/`).
 - three.js, licenza MIT.
+- `@supabase/auth-js`, licenza MIT.
 - Basic Pitch di Spotify, modello compreso, licenza Apache 2.0
   (`src/transcribe/browser/LICENSE-basic-pitch.txt`); TensorFlow.js di Google, licenza Apache 2.0.
 - Edizioni del Mutopia Project, pubblico dominio (CC0).

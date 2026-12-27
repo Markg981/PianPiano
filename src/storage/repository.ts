@@ -25,6 +25,11 @@ export interface NewProfileInput {
   minutesPerSession?: number;
 }
 
+const OWNED_STORES = ['instruments', 'lessonProgress', 'pieceProgress', 'attempts', 'importedPieces', 'recordings'] as const;
+const DATA_STORES = ['profiles', ...OWNED_STORES] as const;
+type DataStore = (typeof DATA_STORES)[number];
+type Row = Record<string, unknown>;
+
 /** Quanti tentativi conservare per profilo: i più vecchi vengono eliminati. */
 export const MAX_ATTEMPTS_PER_PROFILE = 400;
 export const MAX_RECORDINGS_PER_PROFILE = 100;
@@ -55,6 +60,9 @@ export function createProfile(input: NewProfileInput, now = Date.now()): Learner
  * i profili non vedono i dati degli altri e l'eliminazione di un profilo porta via solo i suoi.
  */
 export class Repository {
+  /** Avvisa a ogni scrittura fatta dall'app (non dalla sincronizzazione): serve agli account. */
+  onWrite: (() => void) | null = null;
+
   private constructor(private readonly db: PianoDatabase) {}
 
   static async open(name?: string): Promise<Repository> {
@@ -79,6 +87,7 @@ export class Repository {
   async saveProfile(profile: LearnerProfile): Promise<LearnerProfile> {
     const saved = { ...profile, updatedAt: Date.now() };
     await this.db.put('profiles', saved);
+    this.onWrite?.();
     return saved;
   }
 
@@ -100,6 +109,7 @@ export class Repository {
     const meta = tx.objectStore('meta');
     if ((await meta.get('lastProfileId')) === id) await meta.delete('lastProfileId');
     await tx.done;
+    this.onWrite?.();
   }
 
   /* ---- strumenti ---- */
@@ -111,6 +121,7 @@ export class Repository {
 
   async saveInstrument(instrument: InstrumentProfile): Promise<InstrumentProfile> {
     await this.db.put('instruments', instrument);
+    this.onWrite?.();
     return instrument;
   }
 
@@ -119,6 +130,7 @@ export class Repository {
     const instrument = await this.db.get('instruments', instrumentId);
     if (!instrument || instrument.profileId !== profileId) return;
     await this.db.delete('instruments', instrumentId);
+    this.onWrite?.();
     const profile = await this.getProfile(profileId);
     if (profile && profile.activeInstrumentId === instrumentId) {
       const rest = await this.listInstruments(profileId);
@@ -145,6 +157,7 @@ export class Repository {
 
   async saveLessonProgress(progress: LessonProgress): Promise<void> {
     await this.db.put('lessonProgress', progress);
+    this.onWrite?.();
   }
 
   listPieceProgress(profileId: string): Promise<PieceProgress[]> {
@@ -157,6 +170,7 @@ export class Repository {
 
   async savePieceProgress(progress: PieceProgress): Promise<void> {
     await this.db.put('pieceProgress', progress);
+    this.onWrite?.();
   }
 
   /* ---- tentativi ---- */
@@ -182,6 +196,7 @@ export class Repository {
     };
     await this.db.put('attempts', record);
     await this.trimAttempts(input.profileId);
+    this.onWrite?.();
     return record;
   }
 
@@ -211,6 +226,7 @@ export class Repository {
 
   async saveImported(piece: ImportedPiece): Promise<void> {
     await this.db.put('importedPieces', piece);
+    this.onWrite?.();
   }
 
   async deleteImported(profileId: string, pieceId: string): Promise<void> {
@@ -220,6 +236,7 @@ export class Repository {
     await tx.objectStore('importedPieces').delete(pieceId);
     await tx.objectStore('pieceProgress').delete([profileId, pieceId]);
     await tx.done;
+    this.onWrite?.();
   }
 
   /* ---- registrazioni ---- */
@@ -235,11 +252,14 @@ export class Repository {
     for (const old of (await this.listRecordings(recording.profileId)).slice(MAX_RECORDINGS_PER_PROFILE)) {
       await this.db.delete('recordings', old.id);
     }
+    this.onWrite?.();
   }
 
   async deleteRecording(profileId: string, id: string): Promise<void> {
     const found = await this.db.get('recordings', id);
-    if (found && found.profileId === profileId) await this.db.delete('recordings', id);
+    if (!found || found.profileId !== profileId) return;
+    await this.db.delete('recordings', id);
+    this.onWrite?.();
   }
 
   /* ---- varie ---- */
@@ -250,6 +270,78 @@ export class Repository {
 
   async setMeta(key: string, value: unknown): Promise<void> {
     await this.db.put('meta', value, key);
+  }
+
+  async deleteMeta(key: string): Promise<void> {
+    await this.db.delete('meta', key);
+  }
+
+  /* ---- account ---- */
+
+  /** Tutte le righe di un archivio, di tutti i profili. */
+  async allRows(store: DataStore): Promise<Row[]> {
+    return (await this.db.getAll(store)) as unknown as Row[];
+  }
+
+  /** Letture e scritture della sincronizzazione, tutte insieme o nessuna. */
+  async syncTransaction<T>(
+    run: (tx: {
+      get: (store: DataStore, key: string | [string, string]) => Promise<Row | undefined>;
+      put: (store: DataStore, row: Row) => Promise<void>;
+      delete: (store: DataStore, key: string | [string, string]) => Promise<void>;
+      deleteProfile: (id: string) => Promise<void>;
+    }) => Promise<T>,
+  ): Promise<T> {
+    const tx = this.db.transaction([...DATA_STORES], 'readwrite');
+    const at = (store: DataStore) => tx.objectStore(store) as unknown as {
+      get: (key: unknown) => Promise<Row | undefined>;
+      put: (row: Row) => Promise<unknown>;
+      delete: (key: unknown) => Promise<void>;
+    };
+    const result = await run({
+      get: (store, key) => at(store).get(key),
+      put: async (store, row) => void (await at(store).put(row)),
+      delete: (store, key) => at(store).delete(key),
+      deleteProfile: async (id) => {
+        await at('profiles').delete(id);
+        for (const store of OWNED_STORES) {
+          for (const key of await tx.objectStore(store).index('byProfile').getAllKeys(id)) await at(store).delete(key);
+        }
+      },
+    });
+    await tx.done;
+    return result;
+  }
+
+  /** Toglie le righe rimaste senza profilo: succede se il profilo è stato eliminato su un altro dispositivo. */
+  async dropOrphans(): Promise<boolean> {
+    const tx = this.db.transaction([...DATA_STORES], 'readwrite');
+    const profiles = new Set(await tx.objectStore('profiles').getAllKeys());
+    let dropped = false;
+    for (const store of OWNED_STORES) {
+      let cursor = await tx.objectStore(store).index('byProfile').openKeyCursor(null, 'nextunique');
+      const lost: string[] = [];
+      while (cursor) {
+        if (!profiles.has(cursor.key as string)) lost.push(cursor.key as string);
+        cursor = await cursor.continue();
+      }
+      for (const id of lost) {
+        for (const key of await tx.objectStore(store).index('byProfile').getAllKeys(id)) {
+          await (tx.objectStore(store) as unknown as { delete: (k: unknown) => Promise<void> }).delete(key);
+          dropped = true;
+        }
+      }
+    }
+    await tx.done;
+    return dropped;
+  }
+
+  /** Svuota profili e progressi di questo dispositivo; restano le impostazioni dei suoi apparecchi. */
+  async clearData(): Promise<void> {
+    const tx = this.db.transaction([...DATA_STORES, 'meta'], 'readwrite');
+    for (const store of DATA_STORES) await tx.objectStore(store).clear();
+    await tx.objectStore('meta').delete('lastProfileId');
+    await tx.done;
   }
 
   /** Tutti i dati di tutti i profili (per l'esportazione). */
@@ -305,5 +397,6 @@ export class Repository {
     for (const p of data.importedPieces) await tx.objectStore('importedPieces').put(p);
     for (const r of data.recordings ?? []) await tx.objectStore('recordings').put(r);
     await tx.done;
+    this.onWrite?.();
   }
 }

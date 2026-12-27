@@ -13,6 +13,8 @@ import { LanguagePicker } from '../components/LanguagePicker';
 import { LedSettingsCard } from '../components/LedSettingsCard';
 import { KidSettingsCard } from '../components/KidSettingsCard';
 import { download } from '../download';
+import { ACCOUNTS_ON } from '../../account/config';
+import { AccountSummary } from './Account';
 import { useApp } from '../state';
 import { localeTag, tr } from '../../i18n';
 import { rich } from '../../i18n/rich';
@@ -225,7 +227,7 @@ function StorageStatus() {
 }
 
 export function Settings() {
-  const { profile, profiles, repo, switchProfile, deleteProfile, reload, navigate } = useApp();
+  const { profile, profiles, repo, switchProfile, deleteProfile, reload, navigate, account } = useApp();
   const [exportNote, setExportNote] = useState<string | null>(null);
   const [restoreErrors, setRestoreErrors] = useState<string[]>([]);
   const [pending, setPending] = useState<PendingRestore | null>(null);
@@ -305,6 +307,16 @@ export function Settings() {
         <ProfileForm key={profile.id} profile={profile} />
       </section>
 
+      {ACCOUNTS_ON && (
+        <section className="card" aria-labelledby="set-account">
+          <h2 id="set-account">{tr('Account')}</h2>
+          <AccountSummary />
+          <button type="button" className="btn" onClick={() => navigate({ name: 'account' })}>
+            {account.phase === 'in' ? tr('Gestisci l’account') : tr('Accedi o crea un account')}
+          </button>
+        </section>
+      )}
+
       <KidSettingsCard />
 
       <LedSettingsCard />
@@ -341,7 +353,9 @@ export function Settings() {
       <section className="card" aria-labelledby="set-backup">
         <h2 id="set-backup">{tr('Copia e ripristino dei dati')}</h2>
         <p>
-          {tr('I dati restano su questo dispositivo, nel browser. Nessuna telemetria: l’app non invia nulla a nessun server. Per non perderli se cancelli i dati del browser, o per spostarli, salva una copia.')}
+          {account.phase === 'in'
+            ? tr('I dati sono in questo browser e nel tuo account. Una copia in un file resta utile se vuoi conservarli per conto tuo.')
+            : tr('I dati restano su questo dispositivo, nel browser. Nessuna telemetria: l’app non invia nulla a nessun server. Per non perderli se cancelli i dati del browser, o per spostarli, salva una copia.')}
         </p>
         <div className="row">
           <button type="button" className="btn" disabled={!repo} onClick={() => void doExport()}>
@@ -409,7 +423,8 @@ export function Settings() {
                   <b>{tr('Sostituisci tutto')}</b>
                   <br />
                   <span className="small muted">
-                    {tr('Cancella tutti i profili e i dati di questo dispositivo e li sostituisce con la copia. Non si può annullare.')}
+                    {tr('Cancella tutti i profili e i dati di questo dispositivo e li sostituisce con la copia. Non si può annullare.')}{' '}
+                    {account.phase === 'in' && tr('Lo stesso succede nell’account e sugli altri dispositivi collegati.')}
                   </span>
                 </span>
               </label>
@@ -433,7 +448,10 @@ export function Settings() {
 
       <section className="card" aria-labelledby="set-delete">
         <h2 id="set-delete">{tr('Elimina il profilo')}</h2>
-        <p>{tr('Elimina «{0}» con le sue lezioni, i suoi strumenti, i brani importati e i risultati. Gli altri profili non vengono toccati.', profile.name)}</p>
+        <p>
+          {tr('Elimina «{0}» con le sue lezioni, i suoi strumenti, i brani importati e i risultati. Gli altri profili non vengono toccati.', profile.name)}{' '}
+          {account.phase === 'in' && <b>{tr('Sparisce anche dall’account e dagli altri dispositivi collegati.')}</b>}
+        </p>
         {deleteStep === 0 ? (
           <button type="button" className="btn danger" onClick={() => setDeleteStep(1)}>{tr('Elimina il profilo «{0}»…', profile.name)}</button>
         ) : (

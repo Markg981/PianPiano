@@ -9,6 +9,9 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { takeMailLink } from '../account/link';
+import { AccountManager, type AccountState } from '../account/manager';
+import { mergeProfiles } from '../account/merge';
 import type { Suggestion } from '../adaptive/rules';
 import { Synth } from '../audio/synth';
 import { libraryPieceFromImported, loadPacks, type LibraryPiece } from '../content/packs';
@@ -57,6 +60,7 @@ export type Route =
   | { name: 'instrument' }
   | { name: 'settings' }
   | { name: 'about' }
+  | { name: 'account' }
   | { name: 'onboarding' }
   | { name: 'assessment' };
 
@@ -69,6 +73,9 @@ const micManager = new MicManager(browserMicProvider, hub, () => synth.ensure())
 synth.onOutput = (sound) => micManager.appSound(sound);
 setSpeechListener((speaking) => (speaking ? micManager.holdMute('voice', 30_000) : micManager.releaseMute('voice')));
 const ledClient = new LedClient();
+const accountManager = new AccountManager();
+/** Il ritorno da un link ricevuto per email si legge subito, prima che l'app guardi l'indirizzo. */
+const mailLink = typeof window === 'undefined' ? null : takeMailLink();
 /** La striscia è collegata a questo computer, non all'allievo: vale per tutti i profili. */
 const LED_META = 'ledSettings';
 /** Anche il microfono è di questo dispositivo. */
@@ -116,6 +123,9 @@ export interface AppContextValue {
   hub: NoteInputHub;
   manager: MidiManager;
   synth: Synth;
+  accountManager: AccountManager;
+  /** Account facoltativo e stato della sincronizzazione. */
+  account: AccountState;
   leds: LedSettings;
   ledClient: LedClient;
   updateLeds: (patch: Partial<LedSettings>) => Promise<void>;
@@ -190,9 +200,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const profileRef = useRef<LearnerProfile | null>(null);
   const loadToken = useRef(0);
   const keySoundRef = useRef(false);
+  /** Quante volte il profilo attivo è stato modificato dall'app: vedi `absorb`. */
+  const profileWrites = useRef(0);
 
   const midi = useSyncExternalStore(manager.subscribe, manager.getState);
   const mic = useSyncExternalStore(micManager.subscribe, micManager.getState);
+  const account = useSyncExternalStore(accountManager.subscribe, accountManager.getState);
   const packs = useMemo(() => loadPacks(), []);
 
   const profile = useMemo(() => profiles.find((p) => p.id === profileId) ?? null, [profiles, profileId]);
@@ -245,6 +258,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setRecordings(rec);
   }, []);
 
+  /**
+   * Porta nell'app ciò che la sincronizzazione ha scritto nell'archivio, senza svuotare le
+   * schermate: si può essere nel mezzo di un brano.
+   */
+  const absorb = useCallback(async () => {
+    const r = repoRef.current;
+    if (!r) return;
+    const writes = profileWrites.current;
+    const list = await r.listProfiles();
+    const last = await r.getMeta<string>('lastProfileId');
+    const before = profileRef.current;
+    let current = list.find((p) => p.id === before?.id) ?? list.find((p) => p.id === last) ?? list[0] ?? null;
+    // Una modifica fatta proprio adesso non era ancora nell'elenco letto: si unisce invece di perderla.
+    if (current && before && current.id === before.id && writes !== profileWrites.current) {
+      current = await r.saveProfile(mergeProfiles({ ...before, updatedAt: Date.now() }, current));
+    }
+    profileRef.current = current;
+    setProfiles(list.map((p) => (p.id === current?.id ? current : p)));
+    setProfileId(current?.id ?? null);
+    if (!current) return clearProfileData();
+    if (current.id !== before?.id) {
+      clearProfileData();
+      await r.setMeta('lastProfileId', current.id);
+    }
+    await loadProfileData(r, current.id);
+  }, [clearProfileData, loadProfileData]);
+
   // Apertura dell'archivio locale.
   useEffect(() => {
     let alive = true;
@@ -276,17 +316,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setProfileId(current?.id ?? null);
         profileRef.current = current;
         if (current) await loadProfileData(r, current.id);
-        if (alive) setReady(true);
+        if (!alive) return;
+        setReady(true);
+        void accountManager.start(r, absorb, mailLink).catch(() => undefined);
       } catch (e) {
         if (alive) setError(errorText(e));
       }
     })();
     return () => {
       alive = false;
+      accountManager.stop();
       if (opened) opened.close();
       if (repoRef.current === opened) repoRef.current = null;
     };
-  }, [loadProfileData]);
+  }, [loadProfileData, absorb]);
 
   // Preferenza di porta: quella salvata nello strumento attivo.
   useEffect(() => {
@@ -423,6 +466,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!current) return;
     const next: LearnerProfile = { ...current, ...patch, id: current.id };
     profileRef.current = next;
+    profileWrites.current++;
     setProfiles((list) => list.map((p) => (p.id === next.id ? next : p)));
     await need().saveProfile(next);
   }, []);
@@ -615,6 +659,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     hub,
     manager,
     synth,
+    accountManager,
+    account,
     leds,
     ledClient,
     updateLeds,

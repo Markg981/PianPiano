@@ -96,7 +96,7 @@ export const APP_INFO = {
   name: 'PianPiano',
   repository: 'https://github.com/Markg981/PianPiano',
   /** Da tenere uguale a «version» in package.json. */
-  version: '0.7.0',
+  version: '0.8.0',
   /** Versione dello schema dei dati locali (IndexedDB + file di esportazione). */
   schemaVersion: 1,
   exportFormat: 'pianpiano-export',

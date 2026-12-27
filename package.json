@@ -1,7 +1,7 @@
 {
   "name": "pianpiano",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "PianPiano — imparare tastiera e pianoforte con una tastiera MIDI (MVP locale, senza backend).",
   "type": "module",
   "scripts": {
@@ -20,6 +20,7 @@
     "mic:eval": "vite-node tools/mic-eval.ts"
   },
   "dependencies": {
+    "@supabase/auth-js": "^2.121.0",
     "@tensorflow/tfjs-backend-wasm": "^4.22.0",
     "@tensorflow/tfjs-converter": "^4.22.0",
     "@tensorflow/tfjs-core": "^4.22.0",
@@ -30,6 +31,7 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

@@ -6,9 +6,20 @@ updates:
     schedule:
       interval: monthly
     groups:
+      # Vite e ciò che gli sta attorno cambiano insieme: separati darebbero conflitti tra loro.
+      vite:
+        patterns: ['vite', 'vite-node', 'vitest', '@vitejs/*', '@vitest/*']
       librerie:
+        patterns: ['*']
         update-types: [minor, patch]
+    ignore:
+      # TypeScript 7 non offre l'API del compilatore usata da tools/i18n-extract.ts.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      azioni:
+        patterns: ['*']

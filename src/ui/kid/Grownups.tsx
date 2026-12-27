@@ -7,7 +7,9 @@ import { LanguagePicker } from '../components/LanguagePicker';
 import { AGE_PLANS } from '../../course/ages';
 import type { AgeBand } from '../../storage/types';
 import { plural } from '../labels';
+import { ACCOUNTS_ON } from '../../account/config';
 import { PrivacyText } from '../screens/About';
+import { AccountSummary } from '../screens/Account';
 import { useApp } from '../state';
 import { speak, useVoiceNames, VOICE_RATES } from './voice';
 import { tr } from '../../i18n';
@@ -60,7 +62,7 @@ interface Props {
 
 /** Area dei genitori: che cosa sta imparando il bambino e le poche scelte che contano. */
 export function Grownups({ journey, facts, next, stickers, stickersTotal }: Props) {
-  const { profile, profiles, updateProfile, switchProfile, navigate } = useApp();
+  const { profile, profiles, updateProfile, switchProfile, navigate, account } = useApp();
   if (!profile) return null;
   const course = profile.course ?? { stars: {}, stickers: {} };
   const world = next ? journey.worlds[next.world] : null;
@@ -180,6 +182,16 @@ export function Grownups({ journey, facts, next, stickers, stickersTotal }: Prop
         <h2 id="g-kbd">{tr('Tastiera')}</h2>
         <ConnectPanel />
       </section>
+
+      {ACCOUNTS_ON && (
+        <section className="card" aria-labelledby="g-account">
+          <h2 id="g-account">{tr('Account')}</h2>
+          <AccountSummary />
+          <button type="button" className="btn" onClick={() => navigate({ name: 'account' })}>
+            {account.phase === 'in' ? tr('Gestisci l’account') : tr('Accedi o crea un account')}
+          </button>
+        </section>
+      )}
 
       <section className="card" aria-labelledby="g-privacy">
         <h2 id="g-privacy">{tr('Privacy')}</h2>

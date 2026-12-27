@@ -18,11 +18,21 @@ export default defineConfig({
     launchOptions: { args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}) } }],
-  webServer: {
-    // In una sottocartella, come su GitHub Pages: gli indirizzi sbagliati si vedono subito.
-    command: 'npm run build:only && npx vite preview --base /PianPiano/ --port 4174 --strictPort',
-    url: 'http://localhost:4174/PianPiano/',
-    timeout: 180_000,
-    reuseExistingServer: false,
-  },
+  webServer: [
+    {
+      // Il servizio degli account in miniatura (vedi tests/e2e/supabase-server.ts).
+      command: 'npx vite-node tests/e2e/supabase-server.ts',
+      url: 'http://localhost:54329/prove/pronto',
+      timeout: 60_000,
+      reuseExistingServer: false,
+    },
+    {
+      // In una sottocartella, come su GitHub Pages: gli indirizzi sbagliati si vedono subito.
+      command: 'npm run build:only -- --outDir dist-e2e && npx vite preview --outDir dist-e2e --base /PianPiano/ --port 4174 --strictPort',
+      url: 'http://localhost:4174/PianPiano/',
+      timeout: 180_000,
+      reuseExistingServer: false,
+      env: { VITE_SUPABASE_URL: 'http://localhost:54329', VITE_SUPABASE_KEY: 'chiave-di-prova', VITE_ACCOUNT_OWNER: 'Prova', VITE_ACCOUNT_CONTACT: 'prova@esempio.it' },
+    },
+  ],
 });

@@ -9,6 +9,7 @@ import { ConnectPanel } from '../components/ConnectPanel';
 import { AGE_ORDER, AGE_PLANS } from '../../course/ages';
 import { AGE_LABELS, AGE_NOTES, EXPERIENCE_LABELS, GOAL_LABELS, MINUTES_OPTIONS } from '../labels';
 import { LanguagePicker } from '../components/LanguagePicker';
+import { ACCOUNTS_ON } from '../../account/config';
 import { useApp } from '../state';
 import { tr } from '../../i18n';
 
@@ -21,7 +22,7 @@ const GOAL_ORDER: Goal[] = ['songs', 'reading', 'accompany', 'explore'];
  * Per i bambini compila un adulto: niente domande su esperienza e obiettivi, niente valutazione.
  */
 export function Onboarding() {
-  const { profiles, profile, midi, hears, createProfile, updateProfile, saveInstrument, navigate } = useApp();
+  const { profiles, profile, midi, hears, createProfile, updateProfile, saveInstrument, navigate, account } = useApp();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [name, setName] = useState('');
   const [ageBand, setAgeBand] = useState<AgeBand>('adult');
@@ -107,11 +108,22 @@ export function Onboarding() {
         <li aria-current={step === 3 ? 'step' : undefined}>{tr('3 · Punto di partenza')}</li>
       </ol>
 
+      {step === 1 && ACCOUNTS_ON && account.phase !== 'in' && (
+        <div className="banner info spread">
+          <span>{tr('Hai già un account? Accedi e ritrovi qui i tuoi profili. Per suonare non serve.')}</span>
+          <button type="button" className="btn small" onClick={() => navigate({ name: 'account' })}>
+            {tr('Accedi')}
+          </button>
+        </div>
+      )}
+
       {step === 1 && (
         <form className="card" onSubmit={submitProfile}>
           <h2>{tr('Chi suona?')}</h2>
           <p className="muted">
-            {tr('Ogni profilo ha il suo percorso, i suoi brani e i suoi risultati. Tutto resta su questo dispositivo.')}
+            {account.phase === 'in'
+              ? tr('Ogni profilo ha il suo percorso, i suoi brani e i suoi risultati. Anche questo andrà nel tuo account.')
+              : tr('Ogni profilo ha il suo percorso, i suoi brani e i suoi risultati. Tutto resta su questo dispositivo.')}
           </p>
           <div className="field">
             <label htmlFor="ob-name">{tr('Nome o soprannome')}</label>

@@ -13,12 +13,15 @@ const PracticeScreen = lazy(() => import('./screens/PracticeScreen').then((m) =>
 const Progress = lazy(() => import('./screens/Progress').then((m) => ({ default: m.Progress })));
 const Settings = lazy(() => import('./screens/Settings').then((m) => ({ default: m.Settings })));
 const About = lazy(() => import('./screens/About').then((m) => ({ default: m.About })));
+const Account = lazy(() => import('./screens/Account').then((m) => ({ default: m.Account })));
 const KidHome = lazy(() => import('./kid/KidHome').then((m) => ({ default: m.KidHome })));
 const LearnScreen = lazy(() => import('./screens/LearnScreen').then((m) => ({ default: m.LearnScreen })));
 const ReviewScreen = lazy(() => import('./screens/ReviewScreen').then((m) => ({ default: m.ReviewScreen })));
 const TrainScreen = lazy(() => import('./screens/TrainScreen').then((m) => ({ default: m.TrainScreen })));
 
 const LOADING = <p className="loading">{tr('Caricamento…')}</p>;
+import { ACCOUNTS_ON } from '../account/config';
+import { troubleMessage } from '../account/manager';
 import { APP_INFO } from '../config';
 import { onUpdateReady } from '../pwa';
 import { usesKidShell } from '../course/ages';
@@ -35,6 +38,7 @@ const NAV: Array<{ label: string; route: Route; match: Route['name'][]; later?: 
   { label: tr('Progressi'), route: { name: 'progress' }, match: ['progress'], later: true },
   { label: tr('Tastiera'), route: { name: 'instrument' }, match: ['instrument'], later: true },
   { label: tr('Impostazioni'), route: { name: 'settings' }, match: ['settings', 'about'], later: true },
+  ...(ACCOUNTS_ON ? [{ label: tr('Account'), route: { name: 'account' } as Route, match: ['account' as const], later: true }] : []),
 ];
 
 function Screen({ route }: { route: Route }) {
@@ -63,6 +67,8 @@ function Screen({ route }: { route: Route }) {
       return <Settings />;
     case 'about':
       return <About />;
+    case 'account':
+      return <Account />;
     case 'assessment':
       return <Assessment />;
     case 'onboarding':
@@ -71,7 +77,7 @@ function Screen({ route }: { route: Route }) {
 }
 
 export function App() {
-  const { ready, error, profile, route, navigate, midi, mic, micSettings, hears } = useApp();
+  const { ready, error, profile, route, navigate, midi, mic, micSettings, hears, account } = useApp();
   const mainRef = useRef<HTMLElement | null>(null);
   // Versione nuova già scaricata (solo nella build installabile): la attiva chi usa l'app completa, non un bambino.
   const [update, setUpdate] = useState<(() => void) | null>(null);
@@ -81,7 +87,7 @@ export function App() {
   const firstRoute = useRef(true);
 
   useEffect(() => {
-    if (ready && !profile && route.name !== 'onboarding') navigate({ name: 'onboarding' });
+    if (ready && !profile && route.name !== 'onboarding' && route.name !== 'account') navigate({ name: 'onboarding' });
   }, [ready, profile, route.name, navigate]);
 
   // A ogni cambio di schermata il fuoco torna al contenuto (utile con tastiera e lettori di schermo).
@@ -117,8 +123,10 @@ export function App() {
   }
   if (!ready) return LOADING;
 
-  const onboarding = !profile || route.name === 'onboarding';
-  if (profile && usesKidShell(profile) && !onboarding) {
+  // L'account si apre anche senza profilo (per ritrovare i propri) e dall'area dei grandi.
+  const alone = route.name === 'account' && (!profile || usesKidShell(profile));
+  const onboarding = !alone && (!profile || route.name === 'onboarding');
+  if (profile && usesKidShell(profile) && !onboarding && !alone) {
     return (
       <ErrorBoundary>
         <Suspense fallback={LOADING}>
@@ -142,7 +150,7 @@ export function App() {
           </span>
           PianPiano
         </div>
-        {!onboarding && (
+        {!onboarding && !alone && (
           <>
             <nav className={`nav${more ? ' open' : ''}`} aria-label={tr('Sezioni')}>
               {NAV.map((item) => (
@@ -180,12 +188,20 @@ export function App() {
                       ? tr('Microfono spento')
                       : tr('Demo (nessuna tastiera)')}
               </button>
-              <span className="small muted">{tr('Profilo: {0}', profile?.name)}</span>
+              <span className="small muted">{tr('Profilo: {0}', profile?.name ?? '')}</span>
             </div>
           </>
         )}
       </header>
       <main id="contenuto" className="main" tabIndex={-1} ref={mainRef}>
+        {!alone && !onboarding && route.name !== 'account' && (account.choice || account.trouble === 'expired' || account.trouble === 'blocked' || account.trouble === 'full') && (
+          <div className="banner warn spread" role="status">
+            <span>{account.choice ? tr('Manca una scelta per completare il collegamento all’account.') : troubleMessage(account.trouble ?? 'server')}</span>
+            <button type="button" className="btn small" onClick={() => navigate({ name: 'account' })}>
+              {tr('Apri l’account')}
+            </button>
+          </div>
+        )}
         <ErrorBoundary resetKey={routeToHash(route)} onBack={route.name === 'dashboard' ? undefined : () => navigate({ name: 'dashboard' })}>
           <Suspense fallback={LOADING}>{onboarding ? <Onboarding /> : <Screen route={route} />}</Suspense>
         </ErrorBoundary>
@@ -198,7 +214,9 @@ export function App() {
           </button>
         </div>
       )}
-      <footer className="app-footer">{tr('{0} {1} · I dati restano su questo dispositivo. Nessuna telemetria.', APP_INFO.name, APP_INFO.version)}{' '}
+      <footer className="app-footer">{account.phase === 'in'
+          ? tr('{0} {1} · I dati sono su questo dispositivo e nel tuo account. Nessuna telemetria.', APP_INFO.name, APP_INFO.version)
+          : tr('{0} {1} · I dati restano su questo dispositivo. Nessuna telemetria.', APP_INFO.name, APP_INFO.version)}{' '}
         <button type="button" className="link" onClick={() => navigate({ name: 'about' })}>
           {tr('Informazioni, privacy e licenze')}
         </button>

@@ -154,7 +154,7 @@ main:focus { outline: none; }
 
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
 .field > label, .field > .label, fieldset > legend { font-weight: 600; }
-.field input[type='text'], .field input[type='search'], .field select, select.inline, input.inline {
+.field input[type='text'], .field input[type='search'], .field input[type='email'], .field input[type='password'], .field select, select.inline, input.inline {
   font: inherit; padding: 8px 10px; border: 1px solid #8a8f9c; border-radius: 8px; background: var(--surface); color: var(--ink);
   min-height: 42px; max-width: 100%;
 }
@@ -461,3 +461,11 @@ table.data th { font-size: 0.85rem; color: var(--muted); }
   .player.focus .todo { font-size: 1.05rem; min-height: 1.2em; }
   .player.focus .feedback { font-size: 0.875rem; min-height: 1.3em; margin-top: -4px; }
 }
+
+/* ---------- account ---------- */
+.account-form { max-width: 460px; }
+.account-form input:not([type='checkbox']) { width: 100%; }
+.field > label.show-password { font-weight: 400; display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.user-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: start; }
+.user-row b { overflow-wrap: anywhere; }
+@media (max-width: 560px) { .user-row { grid-template-columns: minmax(0, 1fr); } }
