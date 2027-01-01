@@ -64,7 +64,10 @@ test('percorso con le luci: a tempo contano le note puntuali', async ({ page }) 
   await page.locator('.light-play').waitFor();
   await page.evaluate(
     async ({ notes, beat }) => {
-      const start = performance.now() + 300 + 4 * beat;
+      // Si parte quando l'app mostra il primo giro, cioè sul primo battito: una macchina lenta non sposta la misura.
+      const status = document.querySelector('.light-play .player-status')!;
+      while (!status.textContent!.startsWith('Giro 1')) await new Promise(requestAnimationFrame);
+      const start = performance.now();
       for (let i = 0; i < notes.length; i++) {
         await new Promise((r) => setTimeout(r, Math.max(0, start + i * beat - performance.now())));
         window.note(notes[i]);

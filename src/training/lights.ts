@@ -21,7 +21,9 @@ export type LightMode =
   /** La luce arriva dopo un'attesa che si allunga quando si indovina prima. */
   | 'fade'
   /** La luce mostra, si spegne, e si rifà a memoria. */
-  | 'recall';
+  | 'recall'
+  /** Nessuna luce finché non si sbaglia due volte (le prove di teoria). */
+  | 'ask';
 
 /** Come viene chiesta la nota: con la luce stessa, con il nome, sul pentagramma. */
 export type Cue = 'light' | 'name' | 'staff';

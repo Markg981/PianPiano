@@ -15,11 +15,11 @@ import { localeInfo, localeTag, tr } from '../../i18n';
 
 const TICK_MS = 40;
 /** Con il mouse un accordo si preme un tasto alla volta. */
-const DEMO_CHORD_MS = 6000;
-const asMap = (keys: LightKey[]) => new Map<number, { hand: Hand }>(keys.map((k) => [k.midi, { hand: k.hand }]));
+export const DEMO_CHORD_MS = 6000;
+export const asMap = (keys: LightKey[]) => new Map<number, { hand: Hand }>(keys.map((k) => [k.midi, { hand: k.hand }]));
 
 /** Manda le luci alla striscia e dice se copiarle sullo schermo (sempre, se quella vera non c'è). */
-function useStrip(frame: LedPixel[]) {
+export function useStrip(frame: LedPixel[]) {
   const { leds, ledClient } = useApp();
   const state = useSyncExternalStore(ledClient.subscribe, ledClient.getState);
   useEffect(() => {
@@ -29,7 +29,7 @@ function useStrip(frame: LedPixel[]) {
   return state.status !== 'connected' || leds.preview ? { frame, settings: leds } : undefined;
 }
 
-function Keys({ keys, strip, wrong, labels }: { keys: number[]; strip: ReturnType<typeof useStrip>; wrong: number | null; labels: 'names' | 'off' }) {
+export function Keys({ keys, strip, wrong, labels, flats }: { keys: number[]; strip: ReturnType<typeof useStrip>; wrong: number | null; labels: 'names' | 'off'; flats?: boolean }) {
   const { hub, range, profile, hears } = useApp();
   const input = useSyncExternalStore(hub.subscribe, hub.getSnapshot);
   const low = Math.floor(Math.min(...keys) / 12) * 12;
@@ -43,6 +43,7 @@ function Keys({ keys, strip, wrong, labels }: { keys: number[]; strip: ReturnTyp
       held={input.held}
       wrong={wrong}
       labels={labels}
+      flats={flats}
       naming={profile?.naming ?? localeInfo().naming}
       demoBase={hears ? null : demoBase}
       strip={strip}

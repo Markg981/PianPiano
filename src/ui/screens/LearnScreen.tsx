@@ -1,12 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
 import type { AttemptResult } from '../../engine/types';
 import { hasSequenceIssues } from '../../music/model';
-import { hasBothHands } from '../../music/timeline';
+import { buildSteps, handOfStaff, hasBothHands } from '../../music/timeline';
 import { writtenScore } from '../../music/form';
 import { excerpt } from '../../training/excerpt';
 import { learnStages, stagePassed, type LearnStage } from '../../training/learn';
+import type { LightExercise } from '../../training/lights';
+import { blockRounds, handGroups } from '../../training/study';
 import { addMistakes } from '../../training/review';
 import { PracticePlayer } from '../components/PracticePlayer';
+import { DrillPlay } from '../train/LightPlay';
 import { useApp } from '../state';
 import { emptyProgress, usePiece } from '../usePiece';
 import { lower, tr } from '../../i18n';
@@ -27,7 +30,17 @@ export function LearnScreen({ pieceId }: { pieceId: string }) {
   // Tappa aperta: quella scelta, o la prima da fare quando si entra.
   const [first] = useState(() => stages.find((s) => !done.has(s.id))?.id ?? stages[0]?.id);
   const stage = stages.find((s) => s.id === (chosen ?? first)) ?? stages[0];
+  /** «Accordo e poi note»: prepara la mano prima di suonare la frase. Ha senso una mano alla volta. */
+  const [block, setBlock] = useState<'off' | 'on' | 'done'>('off');
   const cut = useMemo(() => (score && stage ? excerpt(score, stage.range) : null), [score, stage]);
+
+  const blocks = useMemo((): (LightExercise & { kind: 'drill' }) | null => {
+    if (!cut || !stage || stage.phrase === null || stage.mode !== 'wait') return null;
+    const hand = stage.hands === 'both' ? (hasBothHands(cut) ? null : handOfStaff(cut, cut.notes.find((n) => !n.rest)?.staff ?? 1)) : stage.hands;
+    if (!hand) return null;
+    const groups = handGroups(buildSteps(cut, stage.hands), hand);
+    return groups.length ? { id: `block:${stage.id}`, title: '', goal: '', kind: 'drill', mode: 'on', cue: 'light', rounds: () => blockRounds(groups, hand) } : null;
+  }, [cut, stage]);
 
   if (!profile || !piece || !score || !stage || !cut) {
     return (
@@ -49,6 +62,7 @@ export function LearnScreen({ pieceId }: { pieceId: string }) {
   const open = (id: string) => {
     setChosen(id);
     setOutcome(null);
+    setBlock('off');
     window.scrollTo(0, 0);
   };
 
@@ -144,6 +158,23 @@ export function LearnScreen({ pieceId }: { pieceId: string }) {
                 ))}
             </div>
           )}
+          {blocks && block !== 'on' && (
+            <div className="block-study">
+              <p>
+                <b>{tr('Accordo e poi note')}</b>{' '}
+                {block === 'done'
+                  ? tr('La mano conosce le posizioni: adesso suona la frase.')
+                  : tr('Prima premi insieme le note vicine, per trovare la posizione della mano, poi una alla volta. Le luci ti dicono quali.')}
+              </p>
+              <button type="button" className="btn small" onClick={() => setBlock('on')}>{block === 'done' ? tr('Rifai') : tr('Prepara la mano')}</button>
+            </div>
+          )}
+          {blocks && block === 'on' ? (
+            <>
+              <DrillPlay key={blocks.id} exercise={blocks} onDone={() => setBlock('done')} />
+              <button type="button" className="btn small" onClick={() => setBlock('off')}>{tr('Torna alla frase')}</button>
+            </>
+          ) : (
           <PracticePlayer
             key={stage.id}
             score={cut}
@@ -153,6 +184,7 @@ export function LearnScreen({ pieceId }: { pieceId: string }) {
             initial={{ mode: stage.mode, hands: stage.hands, bpm: stage.bpm, aid: stage.aid }}
             onResult={onResult}
           />
+          )}
         </div>
       </div>
     </div>

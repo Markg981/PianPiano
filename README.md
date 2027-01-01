@@ -86,6 +86,8 @@ offer Web MIDI, which leaves the microphone.
   for acoustic pianos and keyboards without MIDI output.
 - Optional **LED strip** above the keys, with a Raspberry Pi and a code that protects it,
   and a [path of lessons](#the-path-of-lights) in which the light helps less and less.
+- **Theory you can play**: ten short chapters and an interactive [circle of fifths](#theory-you-can-play),
+  heard, lit up on the keys and answered by playing.
 - **Piano sound**: a grand piano recorded note by note, with two touch layers;
   alternatively the synthetic sound, which downloads nothing.
 - **Practice** with three views (keys, sheet music, both) and two modes (“Waits for you”
@@ -246,6 +248,25 @@ of correct notes or the rhythm result, and a lesson is completed even if the tou
 not succeed. With the microphone, the on-screen keyboard or the computer keys nothing is
 measured, and the app says so. The thresholds are in `TOUCH_CONFIG` and were chosen
 on paper: they have not been tuned on performances by real people.
+
+### Theory you can play
+
+Training → “Theory you can play”: whole and half steps, accidentals, the major scale, the three minor scales,
+intervals, the circle of fifths, scale degrees, chords, time signatures, fermata and tempo words. Each chapter has a few
+lines of text, examples that sound and light up on the keys (and on the LED strip), and a quiz with new questions every time.
+Scales and key signatures are computed (`src/training/theory.ts`), never typed in by hand. In the quiz any octave counts, and
+after two mistakes the light shows the answer; those answers do not count toward the stars. The chapter text is hidden during the quiz.
+
+### Three study habits
+
+The ideas come from Chuan C. Chang, *Fundamentals of Piano Practice*, rewritten for the app. They rest on teaching
+experience, not on measurements (`src/training/study.ts`).
+
+- **Chord first, then notes** (in “Learn in parts”): neighboring notes are pressed together to find the hand position, then
+  one at a time. Each group starts from the last note of the previous one.
+- **Cold start** (Training): a random phrase, never the first, of a piece you have already finished, with the sheet music or from
+  memory. Only the first attempt counts; weak spots go into the review.
+- **Slow ending**: the last item of today's session is a piece at half speed. That tempo does not replace your usual one.
 
 ## Ages and the children's journey
 
@@ -984,7 +1005,7 @@ backend and no Electron; the optional accounts use Supabase (`@supabase/auth-js`
 
 ## Automated tests
 
-`npm test` runs 575 tests in 35 files. The Python services have their own: `npm run audio -- --test`
+`npm test` runs 585 tests in 36 files. The Python services have their own: `npm run audio -- --test`
 and `python -m unittest` in `pi/led-strip`.
 
 | File | What it covers |
@@ -1005,6 +1026,7 @@ and `python -m unittest` in `pi/led-strip`.
 | `tests/transcribe.test.ts` | from audio to piece, three versions, communication with the service, difficulty |
 | `tests/leds.test.ts` | keys and LEDs, colors, connection and reconnection |
 | `tests/lights.test.ts` | path of lights: exercises within the keyboard, light late, memory, chords, in time, stars |
+| `tests/theory.test.ts` | scales, note names and key signatures, every quiz question, hand groups, cold start, slow ending |
 | `tests/training.test.ts`, `tests/recordings.test.ts` | today's session, stages, aids, review, generated exercises, recordings |
 | `tests/course.test.ts` | age groups, children's journeys, stars, stickers, milestones, texts for children |
 | `tests/levels.test.ts` | program by levels: entries, choice of pieces, scale tempo by age, a passed level that stays passed, next thing to do |

@@ -1,5 +1,6 @@
 import { useApp, type TrainTab } from '../state';
 import { Accompany } from '../train/Accompany';
+import { Cold } from '../train/Cold';
 import { Dynamics } from '../train/Dynamics';
 import { Ear } from '../train/Ear';
 import { Lights } from '../train/Lights';
@@ -7,16 +8,19 @@ import { Recordings } from '../train/Recordings';
 import { RhythmGame } from '../train/RhythmGame';
 import { Sight } from '../train/Sight';
 import { Technique } from '../train/Technique';
+import { Theory } from '../train/Theory';
 import { tr } from '../../i18n';
 
 const TABS: Array<{ id: TrainTab; title: string; text: string }> = [
   { id: 'lights', title: tr('Percorso con le luci'), text: tr('La striscia LED ti guida, poi aiuta sempre meno.') },
+  { id: 'theory', title: tr('Teoria da suonare'), text: tr('Scale, intervalli e circolo delle quinte: si ascoltano, si vedono sui tasti e si provano.') },
   { id: 'sight', title: tr('Lettura a prima vista'), text: tr('Poche battute sempre nuove, al tuo livello.') },
   { id: 'ear', title: tr('Orecchio'), text: tr('Ascolti una nota o un accordo e lo ritrovi sulla tastiera.') },
   { id: 'technique', title: tr('Scale, accordi, arpeggi'), text: tr('Con le dita giuste e la velocità che cresce a poco a poco.') },
   { id: 'accompany', title: tr('Accompagnare'), text: tr('Suoni gli accordi, l’app suona il resto.') },
   { id: 'dynamics', title: tr('Piano e forte'), text: tr('Impari a controllare il tocco. Serve la tastiera collegata.') },
   { id: 'rhythm', title: tr('Ritmo'), text: tr('Ascolti un ritmo e lo ribatti su un tasto qualsiasi.') },
+  { id: 'cold', title: tr('A freddo'), text: tr('Un brano che sai già, da un punto a caso e senza riscaldarti.') },
   { id: 'recordings', title: tr('Registrazioni'), text: tr('Ti registri, ti riascolti e confronti i mesi.') },
 ];
 
@@ -52,6 +56,8 @@ export function TrainScreen({ tab, pieceId }: { tab?: TrainTab; pieceId?: string
         </button>
       </div>
       {tab === 'lights' && <Lights />}
+      {tab === 'theory' && <Theory />}
+      {tab === 'cold' && <Cold />}
       {tab === 'sight' && <Sight />}
       {tab === 'ear' && <Ear />}
       {tab === 'technique' && <Technique />}

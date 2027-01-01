@@ -1,11 +1,13 @@
 import { useEffect, useMemo } from 'react';
 import type { Lesson } from '../../content/lessons';
 import { buildDaily, localDay, type DailyItem } from '../../training/daily';
+import type { LibraryPiece } from '../../content/packs';
+import { slowBpm } from '../../training/study';
 import { nextLight } from '../../training/lights';
 import { useApp, type Route } from '../state';
 import { tr } from '../../i18n';
 
-function routeOf(item: DailyItem): Route {
+function routeOf(item: DailyItem, library: LibraryPiece[]): Route {
   const t = item.target;
   switch (t.type) {
     case 'technique':
@@ -20,7 +22,10 @@ function routeOf(item: DailyItem): Route {
     case 'learn':
       return { name: 'learn', pieceId: t.pieceId };
     case 'piece':
-      return { name: 'practice', pieceId: t.pieceId };
+      {
+        const score = t.slow ? library.find((p) => p.id === t.pieceId)?.score : undefined;
+        return { name: 'practice', pieceId: t.pieceId, preset: score ? { mode: 'timed', bpm: slowBpm(score), hands: 'both', slow: true } : undefined };
+      }
   }
 }
 
@@ -83,7 +88,7 @@ export function DailyCard({ lesson }: { lesson: Lesson | null }) {
                 type="button"
                 className={`btn small${i === next ? ' primary' : ' ghost'}`}
                 aria-label={`${ok ? tr('Rifai') : tr('Inizia')}: ${i.title}`}
-                onClick={() => navigate(routeOf(i))}
+                onClick={() => navigate(routeOf(i, library))}
               >
                 {ok ? tr('Rifai') : tr('Inizia')}
               </button>

@@ -47,6 +47,8 @@ interface Props {
   naming: NoteNaming;
   keyInfo?: Pick<KeyInfo, 'fifths' | 'mode'>;
   refTonic?: number;
+  /** Tasti neri con il nome in bemolle. */
+  flats?: boolean;
   showFingering?: boolean;
   /** Do di partenza della mappatura dei tasti del computer (modalità demo). */
   demoBase?: number | null;
@@ -107,6 +109,7 @@ function VirtualKeyboardImpl({
   naming,
   keyInfo,
   refTonic,
+  flats,
   showFingering,
   demoBase,
   poses,
@@ -140,7 +143,7 @@ function VirtualKeyboardImpl({
       const d = scaleDegree(midi, keyInfo, refTonic);
       return d.label + octaveMarker(d.octaveOffset);
     }
-    if (black) return midiName(midi, naming);
+    if (black) return midiName(midi, naming, flats);
     return mod(midi, 12) === 0 ? midiNameWithOctave(midi, naming) : midiName(midi, naming);
   };
 

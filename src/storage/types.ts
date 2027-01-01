@@ -132,6 +132,8 @@ export interface TrainingState {
   rhythm?: number;
   /** Percorso con le luci: esercizio → stelle (da 1 a 3). */
   lights?: Record<string, number>;
+  /** Teoria: capitolo → stelle della prova. */
+  theory?: Record<string, number>;
   daily?: { day: string; items: DailyItem[]; done: string[] };
   /** Giorni in cui si è suonato, dal più recente (al massimo 200). */
   days?: string[];

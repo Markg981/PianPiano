@@ -616,6 +616,7 @@ export function PracticePlayer({
   } else if (snap.status !== 'finished' && snap.step) {
     if (snap.step.isRest) todo = tr('Pausa: aspetta, non serve premere nulla');
     else if (anyPitch) todo = tr('Premi un tasto qualsiasi sul battito');
+    else if (!showScore && !lit) todo = tr('Suona a memoria');
     else if (!showKeys || !lit) todo = tr('Leggi la nota sullo spartito e suonala');
     else if (effectiveLabels === 'off') todo = tr('Da suonare: i tasti evidenziati');
     else todo = tr('Da suonare: {0}', snap.step.midis.map((m) => midiNameWithOctave(m, naming)).join(' · '));

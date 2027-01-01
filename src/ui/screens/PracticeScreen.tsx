@@ -6,6 +6,7 @@ import type { AttemptResult } from '../../engine/types';
 import { hasSequenceIssues } from '../../music/model';
 import type { Hand, HandSource } from '../../music/model';
 import { keyName, midiLabel } from '../../music/pitch';
+import { slowBpm } from '../../training/study';
 import { AIDS, nextAid } from '../../training/aids';
 import { addMistakes } from '../../training/review';
 import { checkRange } from '../../music/range';
@@ -128,7 +129,8 @@ function PracticeBody({ piece, preset }: { piece: LibraryPiece; preset?: Suggest
 
   const onResult = (r: AttemptResult) => {
     void recordAttempt('piece', piece.id, piece.title, r);
-    completeDaily('fun', piece.id);
+    if (!preset?.slow) completeDaily('fun', piece.id);
+    else if (r.completed && r.bpm <= slowBpm(score) + 10) completeDaily('slow', piece.id);
     const base = currentProgress();
     const whole = r.completed && r.loop === null && (r.hands === 'both' || !piece.twoHands);
     const ratio = r.expectedNotes > 0 ? r.correctNotes / r.expectedNotes : null;
@@ -141,7 +143,7 @@ function PracticeBody({ piece, preset }: { piece: LibraryPiece; preset?: Suggest
       completedWait: base.completedWait || (r.mode === 'wait' && whole),
       completedTimed: base.completedTimed || (r.mode === 'timed' && whole),
       bestCorrectRatio: best,
-      lastBpm: r.bpm,
+      lastBpm: preset?.slow ? base.lastBpm : r.bpm,
       lastHands: r.hands,
       lastMode: r.mode,
       lastView: r.view,

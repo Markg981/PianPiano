@@ -4,14 +4,14 @@ import { isDue, type ReviewItem } from './review';
 import { tr } from '../i18n';
 
 /** Sessione del giorno: una scaletta breve che si adatta al tempo e a ciò che serve ripassare. */
-export type DailyKind = 'warmup' | 'review' | 'new' | 'reading' | 'ear' | 'lights' | 'fun';
+export type DailyKind = 'warmup' | 'review' | 'new' | 'reading' | 'ear' | 'lights' | 'fun' | 'slow';
 export interface DailyItem {
   id: string;
   kind: DailyKind;
   title: string;
   reason: string;
   minutes: number;
-  target: { type: 'technique' } | { type: 'review' } | { type: 'lesson'; id: string } | { type: 'learn'; pieceId: string } | { type: 'sight' } | { type: 'ear' } | { type: 'lights' } | { type: 'piece'; pieceId: string };
+  target: { type: 'technique' } | { type: 'review' } | { type: 'lesson'; id: string } | { type: 'learn'; pieceId: string } | { type: 'sight' } | { type: 'ear' } | { type: 'lights' } | { type: 'piece'; pieceId: string; slow?: boolean };
 }
 
 export function localDay(at: number): string {
@@ -78,8 +78,12 @@ export function buildDaily(input: {
   const fun = [...liked, ...known].filter((p) => p.id !== open?.id && p.id !== fresh?.id).sort((a, b) => (by(a.id)?.lastPlayedAt ?? 0) - (by(b.id)?.lastPlayedAt ?? 0))[0];
   if (fun) items.push({ id: 'fun', kind: 'fun', title: tr('Suona «{0}»', fun.title), reason: tr('Per finire, qualcosa che ti piace e che sai già.'), minutes: 3, target: { type: 'piece', pieceId: fun.id } });
 
+  // L'ultima cosa che le mani fanno oggi è lenta e pulita: il brano in studio, o quello appena suonato per piacere.
+  const last = (open && (by(open.id)?.completedWait || by(open.id)?.completedTimed) ? open : undefined) ?? known.filter((p) => p.id !== fun?.id).sort((a, b) => (by(b.id)?.lastPlayedAt ?? 0) - (by(a.id)?.lastPlayedAt ?? 0))[0] ?? (fun && known.includes(fun) ? fun : undefined);
+  if (last) items.push({ id: 'slow', kind: 'slow', title: tr('Chiusura lenta: «{0}»', last.title), reason: tr('Una volta sola, a metà velocità e con cura: si finisce con un’esecuzione pulita.'), minutes: 2, target: { type: 'piece', pieceId: last.id, slow: true } });
+
   // Se il tempo è poco si rinuncia prima alla lettura, poi al riscaldamento: ripasso e studio restano.
-  for (const drop of ['reading', 'ear', 'warmup', 'lights', 'fun'] as const) {
+  for (const drop of ['reading', 'ear', 'warmup', 'lights', 'slow', 'fun'] as const) {
     if (items.reduce((s, i) => s + i.minutes, 0) <= input.minutes + 1) break;
     const at = items.findIndex((i) => i.kind === drop);
     if (at >= 0) items.splice(at, 1);

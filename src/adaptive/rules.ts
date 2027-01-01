@@ -30,6 +30,8 @@ export interface Suggestion {
     view?: GuideView;
     /** Quanti aiuti mostrare (vedi training/aids). */
     aid?: 0 | 1 | 2 | 3;
+    /** Chiusura lenta della giornata: il tempo scelto non diventa quello abituale del brano. */
+    slow?: boolean;
   };
 }
 

@@ -2,6 +2,7 @@ import { LESSONS, nextLesson, UNITS } from '../../content/lessons';
 import { LevelBadge, LevelProgramme, useLevels } from '../components/Levels';
 import { CertificateButton } from '../components/Certificate';
 import { LightsCard } from '../train/Lights';
+import { TheoryCard } from '../train/Theory';
 import { useApp } from '../state';
 import { tr } from '../../i18n';
 
@@ -26,6 +27,7 @@ export function Lessons() {
       </p>
 
       <LightsCard />
+      <TheoryCard />
 
       {levels.list.map((lv) => (
         <section className="card study-level" key={lv.level.id} aria-labelledby={`level-${lv.level.id}`}>

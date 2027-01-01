@@ -5,7 +5,7 @@ import type { Route, TrainTab } from './state';
  * schermata precedente e ricaricando la pagina si resta dove si era. Niente dati personali
  * nell'indirizzo: solo il nome della schermata e l'identificatore di lezione o brano.
  */
-const TABS: TrainTab[] = ['sight', 'ear', 'technique', 'accompany', 'dynamics', 'rhythm', 'lights', 'recordings'];
+const TABS: TrainTab[] = ['sight', 'ear', 'technique', 'accompany', 'dynamics', 'rhythm', 'lights', 'theory', 'cold', 'recordings'];
 
 const PLAIN: Array<[Route['name'], string]> = [
   ['dashboard', ''],
