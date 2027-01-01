@@ -1,5 +1,5 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
-import { PracticePlayer } from '../components/PracticePlayer';
+import { FitPlayer } from '../components/FitPlayer';
 import { ALL_LIGHTS, LIGHT_UNITS, lightsPassed, lightStars, nextLight, type LightExercise, type LightOutcome, type LightStars } from '../../training/lights';
 import { useApp } from '../state';
 import { BeatPlay, DrillPlay } from './LightPlay';
@@ -129,7 +129,7 @@ export function Lights() {
 
           {exercise.kind === 'piece' ? (
             piece ? (
-              <PracticePlayer
+              <FitPlayer
                 key={exercise.id}
                 score={piece.score}
                 title={piece.title}

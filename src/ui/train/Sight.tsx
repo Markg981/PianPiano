@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { AttemptResult } from '../../engine/types';
 import { newSeed } from '../../training/random';
 import { afterSight, MAX_SIGHT_LEVEL, SIGHT_LEVELS, sightPiece } from '../../training/sight';
-import { PracticePlayer } from '../components/PracticePlayer';
+import { FitPlayer } from '../components/FitPlayer';
 import { useApp } from '../state';
 import { tr } from '../../i18n';
 
@@ -67,7 +67,7 @@ export function Sight() {
           </button>
         </div>
       )}
-      <PracticePlayer score={score} title={tr('Lettura, livello {0}', piece.level)} initial={{ mode: 'wait', view: 'both', aid: 3 }} onResult={onResult} />
+      <FitPlayer score={score} title={tr('Lettura, livello {0}', piece.level)} initial={{ mode: 'wait', view: 'both', aid: 3 }} onResult={onResult} />
     </>
   );
 }

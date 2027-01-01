@@ -1,4 +1,5 @@
 import { fmt, tr } from '../i18n';
+import type { KeyAction } from './profile';
 /**
  * Preset degli strumenti: SOLO DATI. Aggiungere un modello significa aggiungere una voce
  * a `INSTRUMENT_PRESETS` (o passare un elenco validato con `validatePresets`): il motore
@@ -36,6 +37,10 @@ export interface InstrumentPreset {
    */
   rangeBasis: 'documentation' | 'assumed';
   generic: boolean;
+  /** Tipo di tasti, tocco e pedale, quando il modello li dice; per i generici li sceglie l'allievo. */
+  action?: KeyAction;
+  touch?: boolean;
+  pedal?: boolean;
   /** Se il nome della porta contiene uno di questi testi il preset viene SUGGERITO (mai applicato da solo). */
   portNameHints: string[];
   guide: ConnectionGuide | null;
@@ -98,12 +103,20 @@ export const INSTRUMENT_PRESETS: InstrumentPreset[] = [
     highest: 96,
     rangeBasis: 'assumed',
     generic: false,
+    // Il pedale si compra a parte: chi lo ha lo dice nella schermata «Tastiera».
+    action: 'light',
+    touch: true,
+    pedal: false,
     portNameHints: ['PSR-E383'],
     guide: YAMAHA_PSR_E383_GUIDE,
   },
   { id: 'generic-25', label: tr('Generica 25 tasti'), brand: null, keys: 25, lowest: 48, highest: 72, rangeBasis: 'assumed', generic: true, portNameHints: [], guide: null },
+  { id: 'generic-32', label: tr('Generica 32 tasti'), brand: null, keys: 32, lowest: 53, highest: 84, rangeBasis: 'assumed', generic: true, portNameHints: [], guide: null },
+  { id: 'generic-37', label: tr('Generica 37 tasti'), brand: null, keys: 37, lowest: 48, highest: 84, rangeBasis: 'assumed', generic: true, portNameHints: [], guide: null },
   { id: 'generic-49', label: tr('Generica 49 tasti'), brand: null, keys: 49, lowest: 36, highest: 84, rangeBasis: 'assumed', generic: true, portNameHints: [], guide: null },
+  { id: 'generic-54', label: tr('Generica 54 tasti'), brand: null, keys: 54, lowest: 36, highest: 89, rangeBasis: 'assumed', generic: true, portNameHints: [], guide: null },
   { id: 'generic-61', label: tr('Generica 61 tasti'), brand: null, keys: 61, lowest: 36, highest: 96, rangeBasis: 'assumed', generic: true, portNameHints: [], guide: null },
+  { id: 'generic-73', label: tr('Generica 73 tasti'), brand: null, keys: 73, lowest: 28, highest: 100, rangeBasis: 'assumed', generic: true, portNameHints: [], guide: null },
   { id: 'generic-76', label: tr('Generica 76 tasti'), brand: null, keys: 76, lowest: 28, highest: 103, rangeBasis: 'assumed', generic: true, portNameHints: [], guide: null },
   { id: 'generic-88', label: tr('Generica 88 tasti (pianoforte)'), brand: null, keys: 88, lowest: 21, highest: 108, rangeBasis: 'assumed', generic: true, portNameHints: [], guide: null },
 ];

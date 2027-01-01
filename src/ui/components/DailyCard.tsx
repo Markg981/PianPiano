@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import type { Lesson } from '../../content/lessons';
 import { buildDaily, localDay, type DailyItem } from '../../training/daily';
 import type { LibraryPiece } from '../../content/packs';
+import { playableOn } from '../../instruments/fit';
 import { slowBpm } from '../../training/study';
 import { nextLight } from '../../training/lights';
 import { useApp, type Route } from '../state';
@@ -31,7 +32,7 @@ function routeOf(item: DailyItem, library: LibraryPiece[]): Route {
 
 /** Sessione del giorno: si decide una volta al mattino e resta quella fino a sera. */
 export function DailyCard({ lesson }: { lesson: Lesson | null }) {
-  const { profile, leds, library, pieceProgress, updateProfile, navigate } = useApp();
+  const { profile, instrument, range, leds, library, pieceProgress, updateProfile, navigate } = useApp();
   const today = localDay(Date.now());
   const saved = profile?.training?.daily;
   const fresh = useMemo(
@@ -45,9 +46,10 @@ export function DailyCard({ lesson }: { lesson: Lesson | null }) {
             progress: pieceProgress,
             favorites: profile.favorites,
             lesson: lesson ? { id: lesson.id, title: lesson.title } : null,
+            playable: (p) => playableOn(p, range, pieceProgress.find((x) => x.pieceId === p.id)?.transpositions[instrument?.id ?? 'default']),
             light: leds.enabled ? nextLight(profile.training?.lights) : null,
           }),
-    [profile, saved?.day, today, library, pieceProgress, lesson, leds.enabled],
+    [profile, saved?.day, today, library, pieceProgress, lesson, leds.enabled, range, instrument?.id],
   );
   const items = (saved?.day === today ? saved.items : (fresh ?? [])).filter(
     (i) => !('pieceId' in i.target) || library.some((p) => p.id === (i.target as { pieceId: string }).pieceId),

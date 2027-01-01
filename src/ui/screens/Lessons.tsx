@@ -3,6 +3,8 @@ import { LevelBadge, LevelProgramme, useLevels } from '../components/Levels';
 import { CertificateButton } from '../components/Certificate';
 import { LightsCard } from '../train/Lights';
 import { TheoryCard } from '../train/Theory';
+import { useCoverage } from '../components/InstrumentTraits';
+import { keyCount } from '../../music/range';
 import { useApp } from '../state';
 import { tr } from '../../i18n';
 
@@ -11,8 +13,9 @@ import { tr } from '../../i18n';
  * orecchio) e le sue unità. Nessuna lezione è bloccata: il percorso è una proposta.
  */
 export function Lessons() {
-  const { profile, lessonProgress, navigate } = useApp();
+  const { profile, instrument, range, lessonProgress, navigate } = useApp();
   const levels = useLevels();
+  const coverage = useCoverage(range);
   if (!profile) return null;
 
   const status = new Map(lessonProgress.map((p) => [p.lessonId, p.status]));
@@ -25,6 +28,14 @@ export function Lessons() {
       <p className="muted">
         {tr('Otto livelli e trentadue unità, dai gruppi di tasti neri ai brani d’autore. Ogni livello ha il suo programma, come a lezione: lezioni, brani a scelta, tecnica, lettura e orecchio. Nessuna lezione è bloccata: puoi aprirle nell’ordine che preferisci e cambiare il punto di partenza dalle Impostazioni.')}
       </p>
+
+      <div className="fit-note spread">
+        <p>
+          {instrument ? tr('Lezioni per «{0}», {1} tasti.', instrument.name, keyCount(range)) : tr('Lezioni per una tastiera da {0} tasti: dimmi quale hai e le adatto alla tua.', keyCount(range))}{' '}
+          {coverage.count.whole === coverage.lessons ? tr('Si suonano tutte come sono scritte.') : tr('{0} su {1} sono adattate ai tuoi tasti.', coverage.lessons - coverage.count.whole, coverage.lessons)}
+        </p>
+        <button type="button" className="btn small" onClick={() => navigate({ name: 'instrument' })}>{instrument ? tr('Cambia tastiera') : tr('Scegli la tastiera')}</button>
+      </div>
 
       <LightsCard />
       <TheoryCard />
@@ -55,6 +66,7 @@ export function Lessons() {
                 <ul className="list" aria-labelledby={`unit-${u.unit}`}>
                   {LESSONS.filter((l) => l.unit === u.unit).map((l) => {
                     const s = status.get(l.id);
+                    const fit = coverage.fits.get(l.id)?.kind;
                     return (
                       <li key={l.id} className="spread">
                         <div>
@@ -63,6 +75,10 @@ export function Lessons() {
                           <span className="small muted">{tr('{0} · circa {1} min', l.goal, l.minutes)}</span>
                         </div>
                         <div className="row">
+                          {fit === 'octave' && <span className="badge">{tr('In un’altra ottava')}</span>}
+                          {fit === 'hands' && <span className="badge">{tr('Mani separate')}</span>}
+                          {fit === 'fold' && <span className="badge">{tr('Ottave adattate')}</span>}
+                          {fit === 'screen' && <span className="badge warn">{tr('Mancano dei tasti')}</span>}
                           {next?.id === l.id && <span className="badge info">{tr('Prossima')}</span>}
                           {s === 'completed' && <span className="badge ok">{tr('✓ Completata')}</span>}
                           {s === 'started' && <span className="badge warn">{tr('Iniziata')}</span>}

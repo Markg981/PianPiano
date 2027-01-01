@@ -48,7 +48,7 @@ export interface PlayerInitial {
   lights?: PieceLights;
 }
 
-interface Props {
+export interface Props {
   score: Score;
   title: string;
   initial?: PlayerInitial;
@@ -64,6 +64,8 @@ interface Props {
   /** La luce si è accesa perché chi suona si è fermato. */
   onLightHelp?: () => void;
   footer?: ReactNode;
+  /** Spartito da mostrare quando si suona in un'altra ottava: stesse note e stessi tempi di `score`. */
+  written?: Score;
   /** Accordi noti in partenza: se mancano si ricavano dalle note. */
   chords?: Array<Chord | null>;
   /** Tema suonato dall'app mentre tu accompagni («A tempo»). */
@@ -130,6 +132,7 @@ export function PracticePlayer({
   onResult,
   onLightHelp,
   footer,
+  written,
   chords: givenChords,
   melody,
   pieceId,
@@ -157,7 +160,7 @@ export function PracticePlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [score, anyPitch],
   );
-  const xml = useMemo(() => (canScore ? scoreToMusicXml(score) : null), [canScore, score]);
+  const xml = useMemo(() => (canScore ? scoreToMusicXml(written ?? score) : null), [canScore, score, written]);
   const snap = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const input = useSyncExternalStore(hub.subscribe, hub.getSnapshot);
 

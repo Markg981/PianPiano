@@ -9,6 +9,8 @@ import { keyName, midiLabel } from '../../music/pitch';
 import { slowBpm } from '../../training/study';
 import { AIDS, nextAid } from '../../training/aids';
 import { addMistakes } from '../../training/review';
+import { adapted } from '../../instruments/fit';
+import { FitNote } from '../components/FitPlayer';
 import { checkRange } from '../../music/range';
 import { transposeLabel, transposeScore, withHandAssignment } from '../../music/transpose';
 import type { PieceProgress } from '../../storage/types';
@@ -84,6 +86,10 @@ function PracticeBody({ piece, preset }: { piece: LibraryPiece; preset?: Suggest
   const check = useMemo(() => checkRange(score, range), [score, range]);
   const fitsRight = useMemo(() => checkRange(score, range, 'R').fits, [score, range]);
   const fitsLeft = useMemo(() => checkRange(score, range, 'L').fits, [score, range]);
+
+  /** Suonarlo nelle ottave che ci sono, senza cambiare tonalità: lo sceglie l'allievo. */
+  const [fold, setFold] = useState(false);
+  const onKeys = useMemo(() => (fold ? adapted(score, range) : null), [fold, score, range]);
 
   if (!profile) return null;
   const naming = profile.naming;
@@ -236,7 +242,13 @@ function PracticeBody({ piece, preset }: { piece: LibraryPiece; preset?: Suggest
         </div>
       )}
 
-      {!check.fits && (
+      {onKeys && onKeys.fit.kind !== 'whole' && (
+        <div className="spread">
+          <FitNote fit={onKeys.fit} />
+          <button type="button" className="btn small" onClick={() => setFold(false)}>{tr('Torna alla versione originale')}</button>
+        </div>
+      )}
+      {!check.fits && !fold && (
         <div className="banner warn" role="status">
           <p>
             <b>{tr('Questo brano richiede tasti fuori dall’estensione del tuo strumento.')}</b>{' '}
@@ -263,6 +275,8 @@ function PracticeBody({ piece, preset }: { piece: LibraryPiece; preset?: Suggest
                   : tr('La sola mano sinistra rientra nell’estensione: puoi esercitarti a mani separate.')
                 : tr('Puoi esercitarti in loop sulle battute che rientrano, oppure usare la tastiera virtuale.'))}</p>
           )}
+          <p>{tr('Oppure tieni la tonalità e suona le note che mancano in un’altra ottava: lo spartito resta com’è scritto.')}</p>
+          <button type="button" className="btn" onClick={() => setFold(true)}>{tr('Adatta ai miei tasti')}</button>
         </div>
       )}
 
@@ -329,7 +343,9 @@ function PracticeBody({ piece, preset }: { piece: LibraryPiece; preset?: Suggest
         </section>
       ) : (
         <PracticePlayer
-          score={score}
+          key={fold ? 'fold' : 'all'}
+          score={onKeys?.play ?? score}
+          written={onKeys?.written}
           title={piece.title}
           pieceId={piece.id}
           initial={initial}

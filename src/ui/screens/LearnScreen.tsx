@@ -5,9 +5,11 @@ import { buildSteps, handOfStaff, hasBothHands } from '../../music/timeline';
 import { writtenScore } from '../../music/form';
 import { excerpt } from '../../training/excerpt';
 import { learnStages, stagePassed, type LearnStage } from '../../training/learn';
+import { adapted } from '../../instruments/fit';
 import type { LightExercise } from '../../training/lights';
 import { blockRounds, handGroups } from '../../training/study';
 import { addMistakes } from '../../training/review';
+import { FitNote } from '../components/FitPlayer';
 import { PracticePlayer } from '../components/PracticePlayer';
 import { DrillPlay } from '../train/LightPlay';
 import { useApp } from '../state';
@@ -16,7 +18,7 @@ import { lower, tr } from '../../i18n';
 
 /** «Impara a pezzi»: una frase alla volta, una mano alla volta, poi tutto insieme. */
 export function LearnScreen({ pieceId }: { pieceId: string }) {
-  const { profile, savePieceProgress, recordAttempt, completeDaily, navigate } = useApp();
+  const { profile, savePieceProgress, recordAttempt, completeDaily, navigate, range } = useApp();
   const { piece, progress, score: full } = usePiece(pieceId);
   // Si impara sul brano com'è scritto: un tratto con il ritornello si studia una volta sola.
   const score = useMemo(() => (full ? writtenScore(full) : full), [full]);
@@ -34,13 +36,16 @@ export function LearnScreen({ pieceId }: { pieceId: string }) {
   const [block, setBlock] = useState<'off' | 'on' | 'done'>('off');
   const cut = useMemo(() => (score && stage ? excerpt(score, stage.range) : null), [score, stage]);
 
+  /** Il tratto sui tasti che ci sono: se mancano, in un'altra ottava, con lo spartito com'è scritto. */
+  const onKeys = useMemo(() => (cut ? adapted(cut, range) : null), [cut, range]);
+
   const blocks = useMemo((): (LightExercise & { kind: 'drill' }) | null => {
-    if (!cut || !stage || stage.phrase === null || stage.mode !== 'wait') return null;
+    if (!cut || !onKeys || !stage || stage.phrase === null || stage.mode !== 'wait') return null;
     const hand = stage.hands === 'both' ? (hasBothHands(cut) ? null : handOfStaff(cut, cut.notes.find((n) => !n.rest)?.staff ?? 1)) : stage.hands;
     if (!hand) return null;
-    const groups = handGroups(buildSteps(cut, stage.hands), hand);
+    const groups = handGroups(buildSteps(onKeys.play, stage.hands), hand);
     return groups.length ? { id: `block:${stage.id}`, title: '', goal: '', kind: 'drill', mode: 'on', cue: 'light', rounds: () => blockRounds(groups, hand) } : null;
-  }, [cut, stage]);
+  }, [cut, onKeys, stage]);
 
   if (!profile || !piece || !score || !stage || !cut) {
     return (
@@ -158,6 +163,7 @@ export function LearnScreen({ pieceId }: { pieceId: string }) {
                 ))}
             </div>
           )}
+          {onKeys && <FitNote fit={onKeys.fit} />}
           {blocks && block !== 'on' && (
             <div className="block-study">
               <p>
@@ -177,7 +183,8 @@ export function LearnScreen({ pieceId }: { pieceId: string }) {
           ) : (
           <PracticePlayer
             key={stage.id}
-            score={cut}
+            score={onKeys?.play ?? cut}
+            written={onKeys?.written}
             title={`${piece.title}, ${bars(stage)}`}
             pieceId={piece.id}
             lockMode

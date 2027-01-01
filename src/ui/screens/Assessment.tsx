@@ -12,7 +12,7 @@ import { UNITS } from '../../content/lessons';
 import type { AttemptResult } from '../../engine/types';
 import type { AssessmentOutcome } from '../../storage/types';
 import { FindQuiz } from '../components/FindQuiz';
-import { PracticePlayer } from '../components/PracticePlayer';
+import { FitPlayer } from '../components/FitPlayer';
 import { useApp } from '../state';
 import { tr } from '../../i18n';
 
@@ -123,7 +123,7 @@ export function Assessment() {
           <p className="muted">
             {tr('Premi «Ascolta», poi suona le stesse note seguendo i tasti evidenziati. Il cursore aspetta te: qui il ritmo non conta.')}
           </p>
-          <PracticePlayer
+          <FitPlayer
             score={sequenceScore}
             title={tr('Imita la sequenza')}
             lockMode
@@ -144,7 +144,7 @@ export function Assessment() {
           <p className="muted">
             {tr('Premi «Avvia», ascolta il conteggio e poi premi un tasto qualsiasi a ogni clic, per otto battiti. Conta solo il momento in cui premi.')}
           </p>
-          <PracticePlayer
+          <FitPlayer
             score={rhythmScore}
             title={tr('Segui il battito')}
             lockMode

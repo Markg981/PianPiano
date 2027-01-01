@@ -43,8 +43,10 @@ export function FindQuiz({ targets, onDone, onAsk }: Props) {
   const display = useMemo(() => {
     const low = Math.max(range.lowest, 48);
     const high = Math.min(range.highest, 84);
-    return high - low >= 12 ? { low, high } : { low: 48, high: 84 };
-  }, [range]);
+    // Un tasto preciso che la tastiera non ha (il Do centrale) deve almeno vedersi.
+    const there = targets.every((t) => t.accept.midi === undefined || (t.accept.midi >= low && t.accept.midi <= high));
+    return high - low >= 12 && there ? { low, high } : { low: 48, high: 84 };
+  }, [range, targets]);
   const demoBase = useDemoKeys(hub, 60, display.low, display.high);
   // Dal microfono: il tasto richiesto (in qualunque ottava vada bene) viene riconosciuto con più sicurezza.
   useMicHints(phase === 'asking' && target ? oneOf(targetKeys(target, range.lowest, range.highest)) : null);

@@ -8,7 +8,8 @@ import type { TouchReport } from '../../engine/touch';
 import type { AttemptResult } from '../../engine/types';
 import type { LessonProgress } from '../../storage/types';
 import { FindQuiz } from '../components/FindQuiz';
-import { PracticePlayer } from '../components/PracticePlayer';
+import { soloOf } from '../../instruments/fit';
+import { FitPlayer } from '../components/FitPlayer';
 import { useApp } from '../state';
 import { Bubble } from './parts';
 import { speak } from './voice';
@@ -26,6 +27,7 @@ function Run({ exercise, title, onStars, onAttempt }: RunProps) {
   const { profile } = useApp();
   const band = profile?.ageBand ?? 'child';
   const score = useMemo(() => (exercise.kind === 'find' ? null : buildScore(exercise.spec)), [exercise]);
+  const solo = useMemo(() => (exercise.kind === 'play' ? soloOf(exercise.spec) : undefined), [exercise]);
   // I suggerimenti dei grandi citano i numeri MIDI: a un bambino non servono.
   const kidTargets = useMemo(() => (exercise.kind === 'find' ? exercise.targets.map((t) => ({ ...t, hint: t.hint.replace(/\s*\(MIDI \d+\)/, '') })) : []), [exercise]);
   if (exercise.kind === 'find') {
@@ -38,18 +40,19 @@ function Run({ exercise, title, onStars, onAttempt }: RunProps) {
     );
   }
   if (!score) return null;
-  const done = (r: AttemptResult) => {
+  const done = (r: AttemptResult, partial: boolean) => {
     onAttempt(r);
-    if (r.completed) onStars(starsFromResult(r));
+    if (r.completed && !partial) onStars(starsFromResult(r));
   };
   if (exercise.kind === 'rhythm') {
-    return <PracticePlayer simple lockMode anyPitch score={score} title={title} initial={{ mode: 'timed', bpm: lessonBpm(exercise.bpm, band) }} onResult={done} />;
+    return <FitPlayer simple lockMode anyPitch score={score} title={title} initial={{ mode: 'timed', bpm: lessonBpm(exercise.bpm, band) }} onResult={done} />;
   }
   return (
-    <PracticePlayer
+    <FitPlayer
       simple
       lockMode
       score={score}
+      solo={solo}
       title={title}
       initial={{ mode: exercise.mode, view: exercise.view ?? 'both', labels: exercise.labels, bpm: lessonBpm(exercise.bpm ?? exercise.spec.tempo, band), aid: 0 }}
       onResult={done}

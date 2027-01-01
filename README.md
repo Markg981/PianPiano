@@ -103,7 +103,7 @@ offer Web MIDI, which leaves the microphone.
   stickers, a concert with a diploma to print and the “For grown-ups” area.
 - **Milestones** for teenagers and adults: fifteen, tied to what you have learned and to the days
   you have played. They do not expire.
-- **Instruments**: presets, calibration, several instruments per profile, MIDI diagnostics.
+- **Instruments**: any brand and number of keys, calibration, several instruments per profile, MIDI diagnostics.
 - **Weekly rhythm**: how many days you have played, with a goal you choose. Every week
   starts afresh; there are no streaks to keep alive.
 - **Delay calibration** for headphones, speakers and input, in “Keyboard”.
@@ -248,6 +248,36 @@ of correct notes or the rhythm result, and a lesson is completed even if the tou
 not succeed. With the microphone, the on-screen keyboard or the computer keys nothing is
 measured, and the app says so. The thresholds are in `TOUCH_CONFIG` and were chosen
 on paper: they have not been tuned on performances by real people.
+
+### Lessons that fit your keyboard
+
+Any brand and any size from 13 to 108 keys. Setup and the “Keyboard” screen ask for the brand and model (optional, free text),
+the number of keys, the first key on the left, the kind of keys (mini, light, semi-weighted, weighted, acoustic, organ), whether
+they respond to touch and whether there is a pedal; or you measure the range by pressing the outermost keys. Lessons, technique, sight-reading, the path of lights and today's session
+take it into account (`src/instruments/fit.ts`, `src/content/instrument-tips.ts`):
+
+- **Number of keys.** The sheet music never changes. If some notes are missing you play the same notes one or more octaves
+  away; if both hands do not fit you do them one at a time, and the exercise counts once both are done. On very
+  small keyboards (fewer than about 25 keys) the notes that are still missing move one by one to the nearest octave you have: the
+  melody jumps a little, the note names are right. Pieces adapt the same way while you learn them; on their own page you choose
+  between that and a transposed version, and today's session only suggests new pieces that fit as written.
+
+  | Keys | Lessons as written (of 64) | Library pieces that fit (of 70) |
+  | --- | --- | --- |
+  | 18 | 25 | — |
+  | 25 | 36 | 29 |
+  | 32 | 27 | 15 |
+  | 37 | 42 | 37 |
+  | 44 | 63 | — |
+  | 49 | 64 | 61 |
+  | 54 | 64 | 64 |
+  | 61 and up | 64 | 70 |
+
+- **Type of keys.** The advice changes: where middle C is counting from the left, hand posture, legato, soft and loud (when the
+  keyboard has no touch response the lesson says so), pedal. If you do not know the type, no advice is made up.
+- The range is worked out from the number of keys (the usual one for that size): measure yours to be sure. A test checks that on
+  every size from 13 to 108 keys, with different first keys, every note of every lesson falls on a key you have
+  (`src/instruments/choice.ts`). This was checked on simulated ranges, not on real keyboards.
 
 ### Theory you can play
 
@@ -622,7 +652,8 @@ piece is remembered instrument by instrument.
   kept.
 
 Included presets (`src/instruments/presets.ts`, data only): Yamaha PSR-E383, generic keyboards with
-25, 49, 61, 76 and 88 keys. Adding a model takes one entry in that list. All
+25 to 88 keys. They only save typing: any other keyboard is described by hand, and the connection guide of a model is
+shown only to those who have it. Adding a model takes one entry in that list. All
 preset ranges are **assumed** typical values, to be confirmed by calibration.
 
 **Octave names.** The app calls middle C C4 (MIDI 60). Yamaha uses a different numbering
@@ -695,7 +726,7 @@ Expected time: about ten minutes. Mark each point as passed or not.
 4. **Check a C.** Press middle C: the app must show C4 and MIDI number 60.
    Note the channel and velocity from the diagnostics. If the number is different, transposition or
    octave are not at zero.
-5. **Measure the range.** In “Add an instrument” choose “Yamaha PSR-E383”, then use
+5. **Measure the range.** In “Add an instrument” type “Yamaha PSR-E383”, then use
    “Measure the range”: lowest key, highest, middle C. 36 and 96 are expected; if
    other numbers arrive the app saves the real ones.
 6. **Wrong note.** Open “First Study” in “Waits for you” and press a key
@@ -1005,7 +1036,7 @@ backend and no Electron; the optional accounts use Supabase (`@supabase/auth-js`
 
 ## Automated tests
 
-`npm test` runs 585 tests in 36 files. The Python services have their own: `npm run audio -- --test`
+`npm test` runs 601 tests in 37 files. The Python services have their own: `npm run audio -- --test`
 and `python -m unittest` in `pi/led-strip`.
 
 | File | What it covers |
@@ -1026,6 +1057,7 @@ and `python -m unittest` in `pi/led-strip`.
 | `tests/transcribe.test.ts` | from audio to piece, three versions, communication with the service, difficulty |
 | `tests/leds.test.ts` | keys and LEDs, colors, connection and reconnection |
 | `tests/lights.test.ts` | path of lights: exercises within the keyboard, light late, memory, chords, in time, stars |
+| `tests/fit.test.ts` | every lesson on every keyboard size: notes within the keys, same sheet music, advice by type |
 | `tests/theory.test.ts` | scales, note names and key signatures, every quiz question, hand groups, cold start, slow ending |
 | `tests/training.test.ts`, `tests/recordings.test.ts` | today's session, stages, aids, review, generated exercises, recordings |
 | `tests/course.test.ts` | age groups, children's journeys, stars, stickers, milestones, texts for children |

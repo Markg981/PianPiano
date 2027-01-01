@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { SESSION_DEFAULTS } from '../../config';
 import { evaluateAssessment } from '../../content/assessment';
-import { findPreset, GENERIC_PRESET_ID, INSTRUMENT_PRESETS, suggestPresetForPort } from '../../instruments/presets';
-import { instrumentFromPreset } from '../../instruments/profile';
+import { choiceFromName, DEFAULT_CHOICE, instrumentFromChoice, type KeyboardChoice } from '../../instruments/choice';
+import { suggestPresetForPort } from '../../instruments/presets';
+import { KeyboardForm } from '../components/KeyboardForm';
 import type { AgeBand, Experience, Goal } from '../../storage/types';
 import { ConnectPanel } from '../components/ConnectPanel';
 import { AGE_ORDER, AGE_PLANS } from '../../course/ages';
@@ -11,7 +12,7 @@ import { AGE_LABELS, AGE_NOTES, EXPERIENCE_LABELS, GOAL_LABELS, MINUTES_OPTIONS 
 import { LanguagePicker } from '../components/LanguagePicker';
 import { ACCOUNTS_ON } from '../../account/config';
 import { useApp } from '../state';
-import { tr } from '../../i18n';
+import { localeInfo, tr } from '../../i18n';
 
 const EXPERIENCE_ORDER: Experience[] = ['none', 'some', 'returning', 'reader'];
 const GOAL_ORDER: Goal[] = ['songs', 'reading', 'accompany', 'explore'];
@@ -30,17 +31,17 @@ export function Onboarding() {
   const [goal, setGoal] = useState<Goal>('songs');
   const [minutes, setMinutes] = useState<number>(SESSION_DEFAULTS.adult);
   const [minutesTouched, setMinutesTouched] = useState(false);
-  const [presetId, setPresetId] = useState<string>(GENERIC_PRESET_ID);
-  const [presetTouched, setPresetTouched] = useState(false);
+  const [keyboard, setKeyboard] = useState<KeyboardChoice>(DEFAULT_CHOICE);
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Il nome della porta può suggerire un preset, ma non prova quale modello sia collegato.
   useEffect(() => {
-    if (presetTouched) return;
-    const suggested = midi.selectedName ? suggestPresetForPort(midi.selectedName) : null;
-    setPresetId(suggested?.id ?? GENERIC_PRESET_ID);
-  }, [midi.selectedName, presetTouched]);
+    if (touched) return;
+    const suggested = suggestPresetForPort(midi.selectedName);
+    setKeyboard(suggested ? choiceFromName(suggested.label, DEFAULT_CHOICE) : DEFAULT_CHOICE);
+  }, [midi.selectedName, touched]);
 
   const submitProfile = async (e: FormEvent) => {
     e.preventDefault();
@@ -74,14 +75,14 @@ export function Onboarding() {
     if (!profile) return;
     setBusy(true);
     try {
-      if (!demo) {
-        const preset = findPreset(presetId) ?? findPreset(GENERIC_PRESET_ID);
-        if (preset) {
-          const instrument = instrumentFromPreset(preset, profile.id);
+      // Chi non ha la tastiera sotto mano può comunque dire quale userà: le lezioni si adattano da subito.
+      if (!demo || touched) {
+        const instrument = instrumentFromChoice(keyboard, profile.id);
+        if (!demo) {
           instrument.portId = midi.selectedId;
           instrument.portName = midi.selectedName;
-          await saveInstrument(instrument, true);
         }
+        await saveInstrument(instrument, true);
       }
       // I bambini partono dall'inizio del loro viaggio: nessuna valutazione.
       if (AGE_PLANS[profile.ageBand].kidShell) return void (await finish('zero'));
@@ -91,7 +92,6 @@ export function Onboarding() {
     }
   };
 
-  const selectedPreset = findPreset(presetId);
   const forKid = AGE_PLANS[ageBand].kidShell;
 
   return (
@@ -232,32 +232,17 @@ export function Onboarding() {
           </p>
           <ConnectPanel />
 
-          {hears && (
-            <>
-              <div className="field">
-                <label htmlFor="ob-model">{tr('Modello della tastiera')}</label>
-                <select
-                  id="ob-model"
-                  value={presetId}
-                  onChange={(e) => {
-                    setPresetId(e.target.value);
-                    setPresetTouched(true);
-                  }}
-                >
-                  {INSTRUMENT_PRESETS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.id === GENERIC_PRESET_ID ? tr('Modello generico / Non conosco il modello ({0} tasti)', p.keys) : p.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <p className="small muted">
-                {midi.connected
-                  ? tr('Il modello serve solo a sapere quanti tasti hai ({0} tasti, MIDI {1}–{2}). Il nome della porta non prova quale modello sia collegato: potrai verificare o ricalibrare l’estensione dalla schermata «Tastiera» premendo il tasto più grave e quello più acuto.', selectedPreset?.keys ?? 61, selectedPreset?.lowest ?? 36, selectedPreset?.highest ?? 96)
-                  : tr('Il modello serve a sapere quanti tasti ha lo strumento ({0} tasti): l’app cerca le note solo lì. Per un pianoforte scegli «Generica 88 tasti».', selectedPreset?.keys ?? 61)}
-              </p>
-            </>
-          )}
+          <h3 className="ob-keyboard">{tr('Quale tastiera hai?')}</h3>
+          <p className="muted">{tr('Va bene qualunque marca: le lezioni si adattano al numero e al tipo di tasti. Se non lo sai lascia così: si cambia quando vuoi.')}</p>
+          <KeyboardForm
+            id="ob"
+            value={keyboard}
+            naming={profile?.naming ?? localeInfo().naming}
+            onChange={(v) => {
+              setKeyboard(v);
+              setTouched(true);
+            }}
+          />
 
           <div className="row">
             {hears && (

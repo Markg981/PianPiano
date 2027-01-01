@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { AttemptResult } from '../../engine/types';
-import { checkRange } from '../../music/range';
+import { adapted } from '../../instruments/fit';
 import { dueReviews } from '../../training/daily';
 import { excerpt } from '../../training/excerpt';
 import { stagePassed } from '../../training/learn';
 import { afterReview, INTERVALS } from '../../training/review';
+import { FitNote } from '../components/FitPlayer';
 import { PracticePlayer } from '../components/PracticePlayer';
 import { plural } from '../labels';
 import { useApp } from '../state';
@@ -24,7 +25,9 @@ export function ReviewScreen() {
   const { piece, progress, score } = usePiece(current?.piece.id);
   const cut = useMemo(() => (score && current ? excerpt(score, { start: current.item.start, end: current.item.end }) : null), [score, current]);
 
-  if (!current || !piece || !cut || !progress) {
+  const onKeys = useMemo(() => (cut ? adapted(cut, range) : null), [cut, range]);
+
+  if (!current || !piece || !cut || !onKeys || !progress) {
     const upcoming = pieceProgress.flatMap((p) => p.reviews ?? []).length;
     return (
       <div className="stack">
@@ -77,7 +80,7 @@ export function ReviewScreen() {
           {tr('Salta')}
         </button>
       </div>
-      {!checkRange(cut, range).fits && <p className="small muted">{tr('Alcune note sono fuori dalla tua tastiera: puoi saltare questo passaggio.')}</p>}
+      <FitNote fit={onKeys.fit} />
       {verdict && (
         <div className="banner info" role="status">
           <p>{verdict}</p>
@@ -88,7 +91,8 @@ export function ReviewScreen() {
       )}
       <PracticePlayer
         key={`${piece.id}:${item.id}`}
-        score={cut}
+        score={onKeys.play}
+        written={onKeys.written}
         title={`${piece.title}, ${label}`}
         pieceId={piece.id}
         // Prima le note, poi (dal secondo ripasso) anche il ritmo e con meno aiuti.

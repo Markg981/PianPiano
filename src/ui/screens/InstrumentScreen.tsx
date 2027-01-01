@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { findPreset, GENERIC_PRESET_ID, INSTRUMENT_PRESETS, suggestPresetForPort } from '../../instruments/presets';
+import { DEFAULT_CHOICE, instrumentFromChoice, MAX_KEYS, MIN_KEYS, type KeyboardChoice } from '../../instruments/choice';
+import { KeyboardForm } from '../components/KeyboardForm';
+import { findPreset, suggestPresetForPort } from '../../instruments/presets';
 import {
   applyCalibration,
   calibrationBack,
   calibrationNote,
   calibrationResult,
-  instrumentFromPreset,
   instrumentKeyCount,
   middleCWarning,
   skipMiddleC,
@@ -15,6 +16,7 @@ import type { CalibrationState, InstrumentProfile } from '../../instruments/prof
 import { MIDDLE_C, midiLabel } from '../../music/pitch';
 import { LatencyCard } from '../components/LatencyCard';
 import { ConnectPanel } from '../components/ConnectPanel';
+import { InstrumentTraits } from '../components/InstrumentTraits';
 import { VirtualKeyboard } from '../components/VirtualKeyboard';
 import { formatDate } from '../labels';
 import { useApp } from '../state';
@@ -28,6 +30,14 @@ interface Calibration {
   name: string;
 }
 
+const GENERIC_GUIDE = [
+  tr('Guarda sul retro. Una presa USB quadrata, o piccola come quella di un telefono, spesso chiamata «USB TO HOST» o «USB MIDI», va collegata al computer con un cavo adatto ai dati. La presa USB rettangolare per le chiavette non serve.'),
+  tr('Se ci sono solo le prese MIDI rotonde serve un’interfaccia USB-MIDI: la presa OUT della tastiera va all’ingresso IN dell’interfaccia.'),
+  tr('Accendi la tastiera, apri PianPiano in Chrome o Edge e premi «Cerca la tastiera». Se non compare, controlla sul sito della marca se serve un driver.'),
+  tr('Se è un pianoforte acustico, o non ha nessuna di queste prese, scegli «Con il microfono»: non serve alcun cavo.'),
+  tr('Riporta a zero trasposizione e ottava, poi premi «Misura l’estensione»: così l’app conosce i tuoi tasti, qualunque sia il modello.'),
+];
+
 const CALIBRATION_PROMPTS: Record<CalibrationState['step'], string> = {
   lowest: tr('Premi il tasto più a sinistra della tastiera (il più grave).'),
   highest: tr('Ora premi il tasto più a destra (il più acuto).'),
@@ -36,13 +46,9 @@ const CALIBRATION_PROMPTS: Record<CalibrationState['step'], string> = {
   done: tr('Calibrazione completata: controlla il riepilogo e salva.'),
 };
 
-function presetLabel(id: string, label: string): string {
-  return id === GENERIC_PRESET_ID ? tr('Modello generico / Non conosco il modello ({0})', label) : label;
-}
-
 export function InstrumentScreen() {
   const { profile, instruments, instrument, hub, midi, mic, saveInstrument, setActiveInstrument, deleteInstrument } = useApp();
-  const [presetId, setPresetId] = useState(GENERIC_PRESET_ID);
+  const [adding, setAdding] = useState<KeyboardChoice>(DEFAULT_CHOICE);
   const [calib, setCalib] = useState<Calibration | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [checkingC, setCheckingC] = useState(false);
@@ -70,17 +76,18 @@ export function InstrumentScreen() {
 
   if (!profile) return null;
   const naming = profile.naming;
-  const guide = findPreset('yamaha-psr-e383')?.guide ?? null;
   const portSuggestion = midi.connected ? suggestPresetForPort(midi.selectedName) : null;
+  // La guida di un modello solo a chi ce l'ha; per tutte le altre marche vale quella generale.
+  const model = findPreset(instrument?.presetId) ?? portSuggestion;
+  const guide = model?.guide ?? null;
   const result = calib ? calibrationResult(calib.state) : null;
-  const selectedPreset = findPreset(presetId);
 
   const withPort = (instr: InstrumentProfile): InstrumentProfile =>
     midi.connected ? { ...instr, portId: midi.selectedId, portName: midi.selectedName } : instr;
 
-  const addFromPreset = () => {
-    if (!selectedPreset) return;
-    void saveInstrument(withPort(instrumentFromPreset(selectedPreset, profile.id)), true);
+  const addKeyboard = () => {
+    void saveInstrument(withPort(instrumentFromChoice(adding, profile.id)), true);
+    setAdding(DEFAULT_CHOICE);
   };
 
   const saveCalibration = () => {
@@ -183,7 +190,7 @@ export function InstrumentScreen() {
                               ? tr('estensione indicata a mano sullo schermo, non ricevuta dallo strumento')
                               : tr('estensione misurata dai tasti')
                           }${ins.calibratedAt ? tr(' il {0}', formatDate(ins.calibratedAt)) : ''}`
-                        : tr('estensione dal modello{0}', preset?.rangeBasis === 'assumed' ? tr(', presunta: non ancora misurata') : ''), ins.portName ? tr(' · ultima porta: «{0}»', ins.portName) : '')}</span>
+                        : !preset ? tr('estensione indicata da te, non ancora misurata') : tr('estensione dal modello{0}', preset?.rangeBasis === 'assumed' ? tr(', presunta: non ancora misurata') : ''), ins.portName ? tr(' · ultima porta: «{0}»', ins.portName) : '')}</span>
                   </span>
                 </label>
                 <div className="row">
@@ -229,28 +236,17 @@ export function InstrumentScreen() {
         </fieldset>
       </section>
 
+      {instrument && <InstrumentTraits key={instrument.id} instrument={instrument} />}
+
       <section className="card" aria-labelledby="ins-add">
         <h2 id="ins-add">{tr('Aggiungi uno strumento')}</h2>
         <div className="grid two">
           <div className="stack">
-            <h3>{tr('Da un modello')}</h3>
-            <label className="field">
-              <span>{tr('Modello')}</span>
-              <select className="inline" value={presetId} onChange={(e) => setPresetId(e.target.value)}>
-                {INSTRUMENT_PRESETS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {presetLabel(p.id, p.label)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {selectedPreset && (
-              <p className="small muted">{tr('{0} tasti, da {1} a {2}.{3}', selectedPreset.keys, midiLabel(selectedPreset.lowest, naming), midiLabel(selectedPreset.highest, naming), selectedPreset.rangeBasis === 'assumed'
-                  ? tr(' Questa estensione è presunta: è la più comune per questo numero di tasti, ma va confermata misurandola.')
-                  : '')}</p>
-            )}
+            <h3>{tr('Descrivendola')}</h3>
+            <p className="small">{tr('Qualunque marca e qualunque numero di tasti, da {0} a {1}.', MIN_KEYS, MAX_KEYS)}</p>
+            <KeyboardForm id="add" value={adding} naming={naming} onChange={setAdding} />
             <div>
-              <button type="button" className="btn" onClick={addFromPreset}>
+              <button type="button" className="btn" onClick={addKeyboard}>
                 {tr('Aggiungi e usa questo strumento')}
               </button>
             </div>
@@ -373,11 +369,21 @@ export function InstrumentScreen() {
         </section>
       )}
 
+      {!guide && (
+        <section className="card" aria-labelledby="ins-guide">
+          <h2 id="ins-guide">{tr('Collegare la tastiera, di qualunque marca')}</h2>
+          <ol className="steps">
+            {GENERIC_GUIDE.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+        </section>
+      )}
       {guide && (
         <section className="card" aria-labelledby="ins-guide">
-          <h2 id="ins-guide">{tr('Collegare la Yamaha PSR-E383')}</h2>
+          <h2 id="ins-guide">{tr('Collegare la {0}', model!.label)}</h2>
           <p className="small muted">
-            {tr('Indicazioni ricavate dai manuali ufficiali Yamaha.')} {rich('{0}: segui la verifica manuale del README la prima volta che colleghi la tastiera.', <b>{tr('Non sono state provate su uno strumento reale')}</b>)}
+            {tr('Indicazioni ricavate dai manuali ufficiali {0}.', model!.brand ?? '')} {rich('{0}: segui la verifica manuale del README la prima volta che colleghi la tastiera.', <b>{tr('Non sono state provate su uno strumento reale')}</b>)}
           </p>
           <ol className="steps">
             {guide.steps.map((s) => (

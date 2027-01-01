@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { midiName } from '../../music/pitch';
 import { afterEar, EAR_KINDS, earQuestion, MAX_EAR_LEVEL, type EarKind } from '../../training/ear';
+import { fitMidis } from '../../training/lights';
 import { newSeed } from '../../training/random';
 import { useDemoKeys } from '../components/useDemoKeys';
 import { VirtualKeyboard } from '../components/VirtualKeyboard';
@@ -21,7 +22,15 @@ export function Ear() {
   const [state, setState] = useState<'ask' | 'right' | 'shown'>('ask');
   const [message, setMessage] = useState('');
   const input = useSyncExternalStore(hub.subscribe, hub.getSnapshot);
-  const q = useMemo(() => earQuestion(kind, round.level, round.seed + round.index), [kind, round.level, round.seed, round.index]);
+  const q = useMemo(() => {
+    const made = earQuestion(kind, round.level, round.seed + round.index);
+    if (made.answer.length === 0) return made;
+    // Si risponde suonando: domanda e risposta devono stare sui tasti che ci sono.
+    const heard = made.play.flatMap((p) => p.midis);
+    const all = fitMidis([...heard, ...made.answer], range);
+    let i = 0;
+    return { ...made, play: made.play.map((p) => ({ ...p, midis: p.midis.map(() => all[i++]) })), answer: all.slice(heard.length) };
+  }, [kind, round.level, round.seed, round.index, range]);
   const finished = round.index >= ROUND;
   const demoBase = useDemoKeys(hub, 60, 48, 84, q.answer.length > 0);
   const wanted = state === 'ask' && !finished ? q.answer[typed.length] : undefined;

@@ -1,4 +1,5 @@
 import type { Hand } from '../music/model';
+import { foldMap, octaveShift } from '../instruments/fit';
 import type { KeyRange } from '../music/range';
 import { tr } from '../i18n';
 import { rng } from './random';
@@ -31,6 +32,8 @@ export type Cue = 'light' | 'name' | 'staff';
 export interface LightKey {
   midi: number;
   hand: Hand;
+  /** La nota com'è scritta, se sulla tastiera di chi studia si suona in un'altra ottava. */
+  written?: number;
 }
 /** Un giro: note in fila, oppure tutte insieme (un accordo). */
 export interface LightRound {
@@ -535,4 +538,29 @@ export class BeatDrill {
     const offs = this.hits.flatMap((h) => (h.off === null ? [] : [h.off]));
     return offs.length < 5 ? null : Math.round(offs.reduce((a, b) => a + b, 0) / offs.length);
   }
+}
+
+/**
+ * Porta un esercizio sui tasti che ci sono: di ottave intere se basta, altrimenti nota per nota.
+ * `written` ricorda la nota com'era, per disegnarla sul pentagramma.
+ */
+export function fitLights(rounds: LightRound[], range: KeyRange): { rounds: LightRound[]; shift: number; folded: boolean } {
+  const midis = rounds.flatMap((r) => r.keys.map((k) => k.midi));
+  const shift = octaveShift(midis, range);
+  if (shift === 0) return { rounds, shift, folded: false };
+  const to = shift !== null ? (m: number) => m + shift : foldMap(midis, range);
+  return {
+    shift: shift ?? 0,
+    folded: shift === null,
+    rounds: rounds.map((r) => {
+      const keys = r.keys.map((k): LightKey => ({ ...k, midi: to(k.midi), written: k.midi }));
+      // In un accordo due note finite sullo stesso tasto sono un tasto solo.
+      return { ...r, keys: r.together ? keys.filter((k, i) => keys.findIndex((x) => x.midi === k.midi) === i) : keys };
+    }),
+  };
+}
+/** Lo stesso per una fila di note senza mani (teoria). */
+export function fitMidis(midis: number[], range: KeyRange): number[] {
+  const shift = octaveShift(midis, range);
+  return midis.map(shift !== null ? (m) => m + shift : foldMap(midis, range));
 }

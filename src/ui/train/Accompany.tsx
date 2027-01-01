@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { keyName } from '../../music/pitch';
 import { accompanimentScore, PATTERNS, PROGRESSIONS, songAccompaniment, type Pattern } from '../../training/harmony';
-import { PracticePlayer } from '../components/PracticePlayer';
+import { FitPlayer } from '../components/FitPlayer';
 import { useApp } from '../state';
 import { usePiece } from '../usePiece';
 import { localeInfo, tr } from '../../i18n';
@@ -77,7 +77,7 @@ export function Accompany({ pieceId }: { pieceId?: string }) {
         {piece ? tr(' Gli accordi sono ricavati dalle note, uno per battuta: in certi punti possono differire da quelli originali.') : ''}
       </p>
       {made ? (
-        <PracticePlayer
+        <FitPlayer
           score={made.score}
           title={title}
           chords={made.chords}

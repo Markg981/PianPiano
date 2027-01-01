@@ -7,7 +7,9 @@ import { agePlan, lessonBpm } from '../../course/ages';
 import type { AttemptResult } from '../../engine/types';
 import type { AgeBand, LessonProgress } from '../../storage/types';
 import { FindQuiz } from '../components/FindQuiz';
-import { PracticePlayer } from '../components/PracticePlayer';
+import { lessonTips } from '../../content/instrument-tips';
+import { lessonFit, soloOf, traitsOf } from '../../instruments/fit';
+import { FitPlayer } from '../components/FitPlayer';
 import { tone } from '../labels';
 import { useApp } from '../state';
 import { tr } from '../../i18n';
@@ -19,18 +21,19 @@ interface RunnerProps {
   title: string;
   /** La fascia d'età sceglie un tempo più comodo per le mani piccole. */
   band: AgeBand;
-  onResult: (result: AttemptResult) => void;
+  onResult: (result: AttemptResult, partial: boolean) => void;
   onQuiz: (outcome: { found: number; asked: number }) => void;
 }
 
 /** Un esercizio è un dato: lo stesso motore di pratica dei brani lo esegue. */
 function ExerciseRunner({ exercise, title, band, onResult, onQuiz }: RunnerProps) {
   const score = useMemo(() => (exercise.kind === 'find' ? null : buildScore(exercise.spec)), [exercise]);
+  const solo = useMemo(() => (exercise.kind === 'play' ? soloOf(exercise.spec) : undefined), [exercise]);
   if (exercise.kind === 'find') return <FindQuiz targets={exercise.targets} onDone={onQuiz} />;
   if (!score) return null;
   if (exercise.kind === 'rhythm') {
     return (
-      <PracticePlayer
+      <FitPlayer
         score={score}
         title={title}
         lockMode
@@ -41,8 +44,9 @@ function ExerciseRunner({ exercise, title, band, onResult, onQuiz }: RunnerProps
     );
   }
   return (
-    <PracticePlayer
+    <FitPlayer
       score={score}
+      solo={solo}
       title={title}
       lockMode
       initial={{ mode: exercise.mode, view: exercise.view, labels: exercise.labels, bpm: lessonBpm(exercise.bpm ?? exercise.spec.tempo, band) }}
@@ -68,7 +72,7 @@ export function LessonView({ lessonId }: { lessonId: string }) {
 }
 
 function LessonBody({ lesson }: { lesson: Lesson }) {
-  const { profile, lessonProgress, library, synth, recordAttempt, saveLessonProgress, completeDaily, navigate } = useApp();
+  const { profile, instrument, range, lessonProgress, library, synth, recordAttempt, saveLessonProgress, completeDaily, navigate } = useApp();
   const [step, setStep] = useState(0);
   const [exerciseDone, setExerciseDone] = useState(false);
   const [checkDone, setCheckDone] = useState(false);
@@ -112,6 +116,8 @@ function LessonBody({ lesson }: { lesson: Lesson }) {
   const paragraphs = childText && lesson.explanationChild ? lesson.explanationChild : lesson.explanation;
   const intro = (e: Exercise) => (childText ? (e.introChild ?? e.intro) : e.intro);
   const completed = current?.status === 'completed';
+  const tips = lessonTips(lesson.id, traitsOf(instrument, range), range);
+  const fit = lessonFit(lesson, range);
   const index = LESSONS.findIndex((l) => l.id === lesson.id);
   const following = index >= 0 ? (LESSONS[index + 1] ?? null) : null;
   const suggestedPiece = lesson.suggestedPieceId ? library.find((p) => p.id === lesson.suggestedPieceId) : undefined;
@@ -139,7 +145,7 @@ function LessonBody({ lesson }: { lesson: Lesson }) {
     setPlaying(synth.playNotes(previewEvents(exampleScore), () => setPlaying(false)));
   };
 
-  const onAttempt = (which: 'exercise' | 'check') => (r: AttemptResult) => {
+  const onAttempt = (which: 'exercise' | 'check') => (r: AttemptResult, partial: boolean) => {
     void recordAttempt(
       'lesson',
       lesson.id,
@@ -148,12 +154,13 @@ function LessonBody({ lesson }: { lesson: Lesson }) {
     );
     const base = currentRef.current;
     const patch: Partial<LessonProgress> = { attempts: (base?.attempts ?? 0) + 1, lastView: r.view, lastBpm: r.bpm };
-    if (which === 'check' && r.completed) {
+    if (which === 'check' && r.completed && !partial) {
       patch.status = 'completed';
       patch.completedAt = base?.completedAt ?? Date.now();
       completeDaily('new', lesson.id);
     }
     void save(patch);
+    if (partial) return;
     if (which === 'exercise') setExerciseDone(true);
     else if (r.completed) setCheckDone(true);
   };
@@ -205,6 +212,17 @@ function LessonBody({ lesson }: { lesson: Lesson }) {
           {paragraphs.map((p) => (
             <p key={p}>{p}</p>
           ))}
+          {(tips.length > 0 || fit.kind !== 'whole') && (
+            <div className="key-tips">
+              <b>{tr('Sulla tua tastiera')}</b>
+              {fit.kind === 'octave' && <p>{tr('Qualche tasto manca: negli esercizi suonerai le stesse note in un’altra ottava, e l’app ti dirà quale.')}</p>}
+              {fit.kind === 'hands' && <p>{tr('Le due mani insieme non ci stanno: le farai una alla volta.')}</p>}
+              {fit.kind === 'fold' && <p>{tr('Con pochi tasti alcune note si suonano nell’ottava più vicina che hai. La melodia salta un po’, ma i nomi e l’ordine delle note sono quelli giusti.')}</p>}
+              {tips.map((x) => (
+                <p key={x}>{x}</p>
+              ))}
+            </div>
+          )}
           {lesson.notMeasured && (
             <div className="banner info">
               <p>

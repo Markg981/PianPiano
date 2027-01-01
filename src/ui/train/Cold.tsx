@@ -5,7 +5,7 @@ import { stagePassed } from '../../training/learn';
 import { newSeed } from '../../training/random';
 import { addMistakes } from '../../training/review';
 import { coldKey, coldStart } from '../../training/study';
-import { PracticePlayer } from '../components/PracticePlayer';
+import { FitPlayer } from '../components/FitPlayer';
 import { useApp } from '../state';
 import { usePiece } from '../usePiece';
 import { tr } from '../../i18n';
@@ -60,7 +60,7 @@ export function Cold() {
           <button type="button" className="btn primary" onClick={another}>{tr('Un’altra frase')}</button>
         </div>
       )}
-      <PracticePlayer
+      <FitPlayer
         key={`${turn.n}:${memory}`}
         score={cut}
         title={`${piece.title}, ${label}`}

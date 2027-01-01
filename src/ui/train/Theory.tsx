@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildFrame } from '../../leds/frame';
 import { isBlackKey, keyName, midiName } from '../../music/pitch';
-import { LightDrill, lightStars, type LightStars } from '../../training/lights';
+import { fitMidis, LightDrill, lightStars, type LightStars } from '../../training/lights';
 import { newSeed } from '../../training/random';
 import { CIRCLE, nextTheory, scaleNames, scaleOf, signatureText, THEORY, theoryPassed, type Key, type TheoryChapter, type TheoryExample, type TheoryQuestion } from '../../training/theory';
 import { KeySignature } from '../components/KeySignature';
@@ -17,7 +17,7 @@ const EMPTY: number[] = [];
 
 /** Suona un esempio e accende i tasti mentre suonano; la forma intera resta tenue. */
 function useExample() {
-  const { synth } = useApp();
+  const { synth, range } = useApp();
   const [shown, setShown] = useState<{ example: TheoryExample; at: number | null } | null>(null);
   const timers = useRef<number[]>([]);
   const stop = useCallback(() => {
@@ -28,9 +28,11 @@ function useExample() {
     stop();
     synth.stopPreview();
   }, [stop, synth]);
-  const play = (example: TheoryExample) => {
+  const play = (given: TheoryExample) => {
     stop();
     synth.ensure();
+    // Sulle tastiere piccole l'esempio si sposta d'ottava, così le luci cadono su tasti che esistono.
+    const example = { ...given, midis: fitMidis(given.midis, range) };
     let beat = 0;
     const events = example.midis.map((midi, i) => {
       const length = example.beats?.[i] ?? 1;
@@ -64,7 +66,7 @@ function Examples({ chapter, naming }: { chapter: TheoryChapter; naming: 'it' | 
     <div>
       <div className="row">
         {list.map((e) => (
-          <button key={e.label} type="button" className="btn" aria-pressed={shown?.example === e} onClick={() => play(e)}>
+          <button key={e.label} type="button" className="btn" aria-pressed={shown?.example.label === e.label} onClick={() => play(e)}>
             {e.label}
           </button>
         ))}
@@ -125,8 +127,12 @@ function Circle({ naming }: { naming: 'it' | 'en' }) {
   );
 }
 
-function PlayQuestion({ q, onAnswer }: { q: TheoryQuestion & { kind: 'play' }; onAnswer: (alone: boolean) => void }) {
+function PlayQuestion({ q: given, onAnswer }: { q: TheoryQuestion & { kind: 'play' }; onAnswer: (alone: boolean) => void }) {
   const { hub, range, leds, profile, hears } = useApp();
+  const q = useMemo(() => {
+    const all = fitMidis([...given.midis, ...(given.from === undefined ? [] : [given.from])], range);
+    return { ...given, midis: all.slice(0, given.midis.length), from: given.from === undefined ? undefined : all[all.length - 1] };
+  }, [given, range]);
   const naming = profile?.naming ?? localeInfo().naming;
   const [drill] = useState(() => new LightDrill([{ keys: right(q.midis), together: q.together }], 'ask', performance.now(), { anyOctave: true, chordMs: hears ? undefined : DEMO_CHORD_MS }));
   const [view, setView] = useState(() => drill.view(performance.now()));

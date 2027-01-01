@@ -40,6 +40,8 @@ export function buildDaily(input: {
   progress: PieceProgress[];
   favorites: string[];
   lesson: { id: string; title: string } | null;
+  /** Dice se un brano si suona sulla tastiera dell'allievo; senza, si propongono tutti. */
+  playable?: (piece: LibraryPiece) => boolean;
   /** Prossimo esercizio del percorso con le luci, per chi usa la striscia. */
   light?: { title: string } | null;
 }): DailyItem[] {
@@ -60,7 +62,7 @@ export function buildDaily(input: {
   const open = library
     .filter((p) => by(p.id)?.learn && !by(p.id)?.completedTimed)
     .sort((a, b) => (by(b.id)?.lastPlayedAt ?? 0) - (by(a.id)?.lastPlayedAt ?? 0))[0];
-  const fresh = library.filter((p) => p.level <= level + 1 && !by(p.id)?.completedWait && !by(p.id)?.completedTimed).sort((a, b) => b.level - a.level)[0];
+  const fresh = library.filter((p) => (input.playable?.(p) ?? true) && p.level <= level + 1 && !by(p.id)?.completedWait && !by(p.id)?.completedTimed).sort((a, b) => b.level - a.level)[0];
   if (open) items.push({ id: 'new', kind: 'new', title: tr('Continua «{0}»', open.title), reason: tr('Riprendi il percorso a pezzi da dove eri rimasto.'), minutes: 5, target: { type: 'learn', pieceId: open.id } });
   else if (input.lesson && (even || !fresh)) items.push({ id: 'new', kind: 'new', title: input.lesson.title, reason: tr('La prossima lezione del percorso.'), minutes: 5, target: { type: 'lesson', id: input.lesson.id } });
   else if (fresh) items.push({ id: 'new', kind: 'new', title: tr('Impara «{0}»', fresh.title), reason: tr('È al tuo livello, o appena sopra.'), minutes: 5, target: { type: 'learn', pieceId: fresh.id } });

@@ -1,7 +1,7 @@
 import { findLesson } from '../../content/lessons';
 import { starsFromMisses, starsFromResult, type CourseState, type Journey, type Stage, type Stars } from '../../course/journey';
 import type { AttemptResult } from '../../engine/types';
-import { PracticePlayer } from '../components/PracticePlayer';
+import { FitPlayer } from '../components/FitPlayer';
 import { useApp } from '../state';
 import { emptyProgress } from '../usePiece';
 import { EchoActivity, FindActivity, FingersActivity, FreeActivity, NamesActivity, ReadActivity, RhythmActivity, SongActivity, tuneOfNotes, tuneOfPiece, UpDownActivity, type Outcome } from './activities';
@@ -76,7 +76,7 @@ export function KidStage({ stage, journey, state, lessonsDone, onDone, onConcert
         <div className="kid-game">
           <Bubble small text={tr('{0} Guarda e ascolta, poi premi Avvia.', stage.say)} />
           <div className="kid-panel">
-            <PracticePlayer simple score={piece.score} title={piece.title} pieceId={piece.id} initial={{ mode: 'wait', view: 'both', aid: 0 }} onResult={onResult} />
+            <FitPlayer simple score={piece.score} title={piece.title} pieceId={piece.id} initial={{ mode: 'wait', view: 'both', aid: 0 }} onResult={onResult} />
           </div>
         </div>
       );

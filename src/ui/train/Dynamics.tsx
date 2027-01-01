@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { calibrate, DYNAMICS, DYNAMICS_NOTES, judge, strength, targetBand, type DynamicsKind } from '../../training/dynamics';
+import { traitsOf } from '../../instruments/fit';
 import { useApp } from '../state';
 import { tr } from '../../i18n';
 
 const CALIBRATION = 5;
 
 export function Dynamics() {
-  const { profile, updateTraining, hub, midi, mic, navigate } = useApp();
+  const { profile, instrument, range, updateTraining, hub, midi, mic, navigate } = useApp();
   const touch = profile?.training?.touch ?? null;
   const [calibrating, setCalibrating] = useState(false);
   const [notes, setNotes] = useState<number[]>([]);
@@ -33,6 +34,15 @@ export function Dynamics() {
       void updateTraining({ touch: t });
     }
   }, [notes, need, tuning, updateTraining]);
+
+  if (!traitsOf(instrument, range).touch) {
+    return (
+      <div className="banner info">
+        <p>{tr('La tua tastiera suona sempre con la stessa forza: piano e forte non si possono esercitare qui. Se invece risponde al tocco, dillo nella schermata «Tastiera».')}</p>
+        <button type="button" className="btn" onClick={() => navigate({ name: 'instrument' })}>{tr('Impostazioni della tastiera')}</button>
+      </div>
+    );
+  }
 
   if (!midi.connected) {
     return (

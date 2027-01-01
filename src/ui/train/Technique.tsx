@@ -5,7 +5,7 @@ import type { HandSelection } from '../../music/model';
 import { keyName } from '../../music/pitch';
 import { stagePassed } from '../../training/learn';
 import { GOAL_BPM, START_BPM, suggestTechnique, TECHNIQUE_KEYS, TECHNIQUE_LABELS, techniqueId, techniqueScore, type TechniqueKind } from '../../training/technique';
-import { PracticePlayer } from '../components/PracticePlayer';
+import { FitPlayer } from '../components/FitPlayer';
 import { HANDS_LABELS } from '../labels';
 import { useApp } from '../state';
 import { localeInfo, lower, tr } from '../../i18n';
@@ -98,7 +98,7 @@ export function Technique() {
           )}
         </div>
       )}
-      <PracticePlayer key={`${id}:${bpm}`} score={score} title={title} initial={{ mode: 'timed', bpm, aid: 0 }} onResult={onResult} />
+      <FitPlayer key={`${id}:${bpm}`} score={score} title={title} initial={{ mode: 'timed', bpm, aid: 0 }} onResult={onResult} />
       <p className="small muted">{tr('Tieni il polso morbido e fermati se senti fastidio: la velocità arriva da sola, la tensione no.')}</p>
     </>
   );

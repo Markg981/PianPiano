@@ -100,7 +100,10 @@ export function mergeRow(store: SyncStore, local: Row, remote: Row): Row {
     case 'instruments': {
       // Una calibrazione vera vale più di una misura presa da un modello.
       const [l, r] = [local, remote] as unknown as [InstrumentProfile, InstrumentProfile];
-      return ((r.calibratedAt ?? 0) > (l.calibratedAt ?? 0) ? r : l) as unknown as Row;
+      const base = (r.calibratedAt ?? 0) > (l.calibratedAt ?? 0) ? r : l;
+      // Tipo, tocco e pedale si cambiano a parte: vale l'ultima scelta, da qualunque dispositivo arrivi.
+      const traits = (r.traitsAt ?? 0) > (l.traitsAt ?? 0) ? r : l;
+      return (traits.traitsAt ? { ...base, action: traits.action, touch: traits.touch, pedal: traits.pedal, traitsAt: traits.traitsAt } : base) as unknown as Row;
     }
     case 'importedPieces':
       return local;

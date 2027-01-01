@@ -5,6 +5,9 @@ import type { InstrumentPreset } from './presets';
 import { tr } from '../i18n';
 import { transposeLabel } from '../music/transpose';
 
+/** Come sono fatti i tasti: cambia i consigli delle lezioni, non le note. */
+export type KeyAction = 'mini' | 'light' | 'semi' | 'weighted' | 'acoustic' | 'organ';
+
 /**
  * Profilo strumento: descrive UNA tastiera di UN allievo (estensione in numeri MIDI).
  * È distinto sia dalla porta MIDI (che può cambiare nome o passare per un'interfaccia)
@@ -31,6 +34,12 @@ export interface InstrumentProfile {
    * Assente nei dati salvati prima di questa distinzione.
    */
   calibratedBy?: 'midi' | 'manual';
+  /** Tipo di tasti, risposta al tocco e pedale. Assenti negli strumenti salvati prima della 0.11. */
+  action?: KeyAction;
+  touch?: boolean;
+  pedal?: boolean;
+  /** Ultima modifica di tipo, tocco o pedale: serve a unire due dispositivi. */
+  traitsAt?: number;
   createdAt: number;
 }
 
@@ -63,6 +72,7 @@ export function instrumentFromPreset(preset: InstrumentPreset, profileId: string
     portId: null,
     portName: null,
     calibratedAt: null,
+    ...(preset.action ? { action: preset.action, touch: preset.touch, pedal: preset.pedal, traitsAt: now } : {}),
     createdAt: now,
   };
 }
@@ -176,6 +186,9 @@ export function applyCalibration(
 ): InstrumentProfile {
   const existing = 'id' in base ? base : null;
   return {
+    ...(existing?.action !== undefined || existing?.touch !== undefined || existing?.pedal !== undefined
+      ? { action: existing.action, touch: existing.touch, pedal: existing.pedal, traitsAt: existing.traitsAt }
+      : {}),
     id: existing?.id ?? newId('ins'),
     profileId: base.profileId,
     name: base.name,

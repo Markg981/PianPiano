@@ -59,7 +59,7 @@ describe('preset degli strumenti (solo dati)', () => {
     expect(errors).toEqual([]);
     expect(presets).toHaveLength(INSTRUMENT_PRESETS.length);
     for (const p of INSTRUMENT_PRESETS) expect(p.highest - p.lowest + 1).toBe(p.keys);
-    expect(INSTRUMENT_PRESETS.filter((p) => p.generic).map((p) => p.keys)).toEqual([25, 49, 61, 76, 88]);
+    expect(INSTRUMENT_PRESETS.filter((p) => p.generic).map((p) => p.keys)).toEqual([25, 32, 37, 49, 54, 61, 73, 76, 88]);
     expect(findPreset(GENERIC_PRESET_ID)?.generic).toBe(true);
   });
 

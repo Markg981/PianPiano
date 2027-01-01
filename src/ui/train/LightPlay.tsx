@@ -3,8 +3,9 @@ import { MIC_CONFIG } from '../../config';
 import { approachFrame, buildFrame, type LedPixel } from '../../leds/frame';
 import type { Hand } from '../../music/model';
 import { midiName } from '../../music/pitch';
-import { BEAT_COUNT_IN, BEAT_LAPS, BeatDrill, FADE_STEPS, LightDrill, type BeatView, type LightExercise, type LightKey, type LightOutcome, type LightRound } from '../../training/lights';
+import { BEAT_COUNT_IN, BEAT_LAPS, BeatDrill, FADE_STEPS, fitLights, LightDrill, type BeatView, type LightExercise, type LightKey, type LightOutcome, type LightRound } from '../../training/lights';
 import { newSeed } from '../../training/random';
+import { shiftText } from '../components/FitPlayer';
 import { GrandNote } from '../components/GrandNote';
 import { useDemoKeys } from '../components/useDemoKeys';
 import { VirtualKeyboard } from '../components/VirtualKeyboard';
@@ -54,20 +55,26 @@ export function Keys({ keys, strip, wrong, labels, flats }: { keys: number[]; st
   );
 }
 
+function ShiftNote({ shift, folded }: { shift: number; folded: boolean }) {
+  if (shift === 0 && !folded) return null;
+  return <p className="fit-note">{folded ? tr('La tua tastiera è piccola: suona ogni nota nell’ottava che hai. La luce ti dice dove.') : tr('La tua tastiera è piccola: suona le stesse note {0}.', shiftText(shift))}</p>;
+}
+
 const roundKeys = (rounds: LightRound[]) => rounds.flatMap((r) => r.keys.map((k) => k.midi));
 
 export function DrillPlay({ exercise, onDone }: { exercise: LightExercise & { kind: 'drill' }; onDone: (o: LightOutcome) => void }) {
   const { hub, synth, range, leds, profile, hears, mic } = useApp();
   const naming = profile?.naming ?? localeInfo().naming;
   const now = () => performance.now();
-  const [drill] = useState(
-    () =>
-      new LightDrill(exercise.rounds(newSeed(), range), exercise.mode, now(), {
-        anyOctave: exercise.cue === 'name',
-        chordMs: hears ? undefined : DEMO_CHORD_MS,
-        lagMs: mic.listening ? MIC_CONFIG.inputLagMs : 0,
-      }),
-  );
+  const [{ drill, fit }] = useState(() => {
+    const fit = fitLights(exercise.rounds(newSeed(), range), range);
+    const drill = new LightDrill(fit.rounds, exercise.mode, now(), {
+      anyOctave: exercise.cue === 'name',
+      chordMs: hears ? undefined : DEMO_CHORD_MS,
+      lagMs: mic.listening ? MIC_CONFIG.inputLagMs : 0,
+    });
+    return { drill, fit };
+  });
   const [view, setView] = useState(() => drill.view(now()));
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
@@ -131,11 +138,12 @@ export function DrillPlay({ exercise, onDone }: { exercise: LightExercise & { ki
 
   return (
     <div className="player light-play">
+      <ShiftNote {...fit} />
       <p className="player-status">
         {tr('{0} di {1}', Math.min(view.round + 1, view.rounds), view.rounds)}
         {round?.title ? `, ${round.title}` : ''}
       </p>
-      {exercise.cue === 'staff' && target && <GrandNote midi={target.midi} bass={target.hand === 'L'} />}
+      {exercise.cue === 'staff' && target && <GrandNote midi={target.written ?? target.midi} bass={target.hand === 'L'} />}
       <p className="todo" aria-live="polite">{ask}</p>
       <div className={`feedback${view.phase === 'ok' ? ' good' : view.wrong !== null ? ' bad' : ''}`} role="status">
         {feedback}
@@ -168,7 +176,8 @@ const LAPS = [tr('Le luci ti vengono incontro'), tr('La luce si accende solo sul
 export function BeatPlay({ exercise, onDone }: { exercise: LightExercise & { kind: 'beat' }; onDone: (o: LightOutcome, lean: number | null) => void }) {
   const { hub, synth, range, leds, latency, latencyPath } = useApp();
   const delay = latency[latencyPath] ?? 0;
-  const [drill] = useState(() => new BeatDrill(exercise.keys, exercise.bpm, performance.now() + 300, delay));
+  const [fit] = useState(() => fitLights([{ keys: exercise.keys }], range));
+  const [drill] = useState(() => new BeatDrill(fit.rounds[0].keys, exercise.bpm, performance.now() + 300, delay));
   const [view, setView] = useState<BeatView>(() => drill.view(performance.now()));
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
@@ -210,10 +219,11 @@ export function BeatPlay({ exercise, onDone }: { exercise: LightExercise & { kin
   const counting = view.beat < 0;
   return (
     <div className="player light-play">
+      <ShiftNote {...fit} />
       <p className="player-status">{counting ? tr('Ascolta i quattro battiti') : tr('Giro {0} di {1}', view.lap + 1, BEAT_LAPS)}</p>
       <p className="todo" aria-live="polite">{counting ? Math.max(1, BEAT_COUNT_IN + 1 + Math.floor(view.beat)) : LAPS[view.lap]}</p>
       <div className="feedback" role="status">{hit?.off == null ? '' : Math.abs(hit.off) <= 70 ? tr('A tempo') : hit.off < 0 ? tr('Un po’ in anticipo') : tr('Un po’ in ritardo')}</div>
-      <Keys keys={exercise.keys.map((k) => k.midi)} strip={strip} wrong={null} labels="names" />
+      <Keys keys={drill.keys.map((k) => k.midi)} strip={strip} wrong={null} labels="names" />
       <div className="beats" role="img" aria-label={tr('{0} note a tempo', view.hits.filter((h) => h.off !== null && Math.abs(h.off) <= 150).length)}>
         {view.hits.map((h, i) => (
           <i key={i} className={h.off !== null && Math.abs(h.off) <= 150 ? 'on' : undefined} style={{ flexGrow: 1 }} />

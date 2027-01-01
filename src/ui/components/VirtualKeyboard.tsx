@@ -177,7 +177,7 @@ function VirtualKeyboardImpl({
   };
 
   return (
-    <div className="kbd-wrap">
+    <div className="kbd-wrap" tabIndex={0}>
       <div className="kbd-stage" style={{ minWidth: whiteCount * 20, maxWidth: whiteCount * 44, '--kbd-ratio': (width / totalH).toFixed(3) } as CSSProperties}>
       <svg
         className="kbd"
