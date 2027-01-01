@@ -45,7 +45,7 @@ import { hashToRoute, routeToHash } from './routes';
 import { screenAwake } from './wakeLock';
 import { tr } from '../i18n';
 
-export type TrainTab = 'sight' | 'ear' | 'technique' | 'accompany' | 'dynamics' | 'rhythm' | 'recordings';
+export type TrainTab = 'sight' | 'ear' | 'technique' | 'accompany' | 'dynamics' | 'rhythm' | 'lights' | 'recordings';
 
 export type Route =
   | { name: 'dashboard' }

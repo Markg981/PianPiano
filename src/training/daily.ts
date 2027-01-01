@@ -4,14 +4,14 @@ import { isDue, type ReviewItem } from './review';
 import { tr } from '../i18n';
 
 /** Sessione del giorno: una scaletta breve che si adatta al tempo e a ciò che serve ripassare. */
-export type DailyKind = 'warmup' | 'review' | 'new' | 'reading' | 'ear' | 'fun';
+export type DailyKind = 'warmup' | 'review' | 'new' | 'reading' | 'ear' | 'lights' | 'fun';
 export interface DailyItem {
   id: string;
   kind: DailyKind;
   title: string;
   reason: string;
   minutes: number;
-  target: { type: 'technique' } | { type: 'review' } | { type: 'lesson'; id: string } | { type: 'learn'; pieceId: string } | { type: 'sight' } | { type: 'ear' } | { type: 'piece'; pieceId: string };
+  target: { type: 'technique' } | { type: 'review' } | { type: 'lesson'; id: string } | { type: 'learn'; pieceId: string } | { type: 'sight' } | { type: 'ear' } | { type: 'lights' } | { type: 'piece'; pieceId: string };
 }
 
 export function localDay(at: number): string {
@@ -40,6 +40,8 @@ export function buildDaily(input: {
   progress: PieceProgress[];
   favorites: string[];
   lesson: { id: string; title: string } | null;
+  /** Prossimo esercizio del percorso con le luci, per chi usa la striscia. */
+  light?: { title: string } | null;
 }): DailyItem[] {
   const { library, progress, now } = input;
   const even = Math.floor(now / 86400000) % 2 === 0;
@@ -69,13 +71,15 @@ export function buildDaily(input: {
       : { id: 'ear', kind: 'ear', title: tr('Orecchio'), reason: tr('Cinque domande veloci.'), minutes: 2, target: { type: 'ear' } },
   );
 
+  if (input.light) items.push({ id: 'lights', kind: 'lights', title: tr('Percorso con le luci'), reason: tr('Il prossimo esercizio: «{0}».', input.light.title), minutes: 3, target: { type: 'lights' } });
+
   const liked = library.filter((p) => input.favorites.includes(p.id));
   const known = library.filter((p) => by(p.id)?.completedWait || by(p.id)?.completedTimed);
   const fun = [...liked, ...known].filter((p) => p.id !== open?.id && p.id !== fresh?.id).sort((a, b) => (by(a.id)?.lastPlayedAt ?? 0) - (by(b.id)?.lastPlayedAt ?? 0))[0];
   if (fun) items.push({ id: 'fun', kind: 'fun', title: tr('Suona «{0}»', fun.title), reason: tr('Per finire, qualcosa che ti piace e che sai già.'), minutes: 3, target: { type: 'piece', pieceId: fun.id } });
 
   // Se il tempo è poco si rinuncia prima alla lettura, poi al riscaldamento: ripasso e studio restano.
-  for (const drop of ['reading', 'ear', 'warmup', 'fun'] as const) {
+  for (const drop of ['reading', 'ear', 'warmup', 'lights', 'fun'] as const) {
     if (items.reduce((s, i) => s + i.minutes, 0) <= input.minutes + 1) break;
     const at = items.findIndex((i) => i.kind === drop);
     if (at >= 0) items.splice(at, 1);

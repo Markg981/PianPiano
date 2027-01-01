@@ -388,6 +388,13 @@ table.data th { font-size: 0.85rem; color: var(--muted); }
 .learn-path button { font: inherit; font-size: 0.95rem; text-align: left; width: 100%; display: flex; gap: 8px; border: 0; background: none; color: var(--ink); padding: 7px 10px; border-radius: 6px; cursor: pointer; }
 .learn-path button:hover { background: var(--tint); }
 .learn-path button[aria-current='step'] { background: var(--primary); color: #fff; }
+.light-lesson, #light-ex { scroll-margin-top: 12px; }
+.light-name { flex: 1; }
+.light-role { border-left: 4px solid var(--brass, #c99a2e); padding-left: 12px; max-width: 68ch; }
+.light-role b { display: block; }
+.light-stars { font-size: 1.3rem; letter-spacing: 2px; }
+.light-play .one-note { display: block; width: min(100%, 300px); }
+.light-foot { min-height: 40px; margin-top: 8px; align-items: center; }
 .learn-ok { color: var(--ok); }
 .take { margin-top: 12px; }
 

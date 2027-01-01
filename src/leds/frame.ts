@@ -107,6 +107,26 @@ export function buildFrame(scene: LedScene, range: KeyRange, s: LedSettings): Le
   return [...pixels].map(([i, c]): LedPixel => [i, ...c]).sort((a, b) => a[0] - b[0]);
 }
 
+/** Quanto partono lontane, in LED, le due luci che vanno incontro al tasto. */
+const APPROACH_LEDS = 9;
+
+/**
+ * La luce a tempo: due punti si avvicinano al tasto da destra e da sinistra (`distance` da 1 a 0)
+ * e si uniscono sul battito, quando il tasto si accende pieno.
+ */
+export function approachFrame(key: { midi: number; hand: 'R' | 'L' } | null, distance: number, on: boolean, range: KeyRange, s: LedSettings): LedPixel[] {
+  if (!key) return [];
+  const hand = new Map<number, ExpectedKey>([[key.midi, { hand: key.hand }]]);
+  if (on) return buildFrame({ expected: hand }, range, s);
+  const own = ledsForKey(key.midi, range, s);
+  const gap = Math.round(distance * APPROACH_LEDS);
+  if (own.length === 0 || gap === 0) return [];
+  const base = buildFrame({ expected: new Map(), next: hand }, range, { ...s, showNext: true });
+  const color = buildFrame({ expected: hand }, range, s)[0];
+  const sides = [own[0] - gap, own[own.length - 1] + gap].filter((i) => i >= 0 && i < s.ledCount);
+  return [...base, ...sides.map((i): LedPixel => [i, color[1], color[2], color[3]])].sort((a, b) => a[0] - b[0]);
+}
+
 export function parseLedUrl(input: string): string | null {
   const text = input.trim();
   if (!text) return null;

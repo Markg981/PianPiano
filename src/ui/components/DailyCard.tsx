@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import type { Lesson } from '../../content/lessons';
 import { buildDaily, localDay, type DailyItem } from '../../training/daily';
+import { nextLight } from '../../training/lights';
 import { useApp, type Route } from '../state';
 import { tr } from '../../i18n';
 
@@ -10,6 +11,7 @@ function routeOf(item: DailyItem): Route {
     case 'technique':
     case 'sight':
     case 'ear':
+    case 'lights':
       return { name: 'train', tab: t.type };
     case 'review':
       return { name: 'review' };
@@ -24,7 +26,7 @@ function routeOf(item: DailyItem): Route {
 
 /** Sessione del giorno: si decide una volta al mattino e resta quella fino a sera. */
 export function DailyCard({ lesson }: { lesson: Lesson | null }) {
-  const { profile, library, pieceProgress, updateProfile, navigate } = useApp();
+  const { profile, leds, library, pieceProgress, updateProfile, navigate } = useApp();
   const today = localDay(Date.now());
   const saved = profile?.training?.daily;
   const fresh = useMemo(
@@ -38,8 +40,9 @@ export function DailyCard({ lesson }: { lesson: Lesson | null }) {
             progress: pieceProgress,
             favorites: profile.favorites,
             lesson: lesson ? { id: lesson.id, title: lesson.title } : null,
+            light: leds.enabled ? nextLight(profile.training?.lights) : null,
           }),
-    [profile, saved?.day, today, library, pieceProgress, lesson],
+    [profile, saved?.day, today, library, pieceProgress, lesson, leds.enabled],
   );
   const items = (saved?.day === today ? saved.items : (fresh ?? [])).filter(
     (i) => !('pieceId' in i.target) || library.some((p) => p.id === (i.target as { pieceId: string }).pieceId),

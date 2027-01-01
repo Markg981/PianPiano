@@ -1,6 +1,7 @@
 import { LESSONS, nextLesson, UNITS } from '../../content/lessons';
 import { LevelBadge, LevelProgramme, useLevels } from '../components/Levels';
 import { CertificateButton } from '../components/Certificate';
+import { LightsCard } from '../train/Lights';
 import { useApp } from '../state';
 import { tr } from '../../i18n';
 
@@ -23,6 +24,8 @@ export function Lessons() {
       <p className="muted">
         {tr('Otto livelli e trentadue unità, dai gruppi di tasti neri ai brani d’autore. Ogni livello ha il suo programma, come a lezione: lezioni, brani a scelta, tecnica, lettura e orecchio. Nessuna lezione è bloccata: puoi aprirle nell’ordine che preferisci e cambiare il punto di partenza dalle Impostazioni.')}
       </p>
+
+      <LightsCard />
 
       {levels.list.map((lv) => (
         <section className="card study-level" key={lv.level.id} aria-labelledby={`level-${lv.level.id}`}>

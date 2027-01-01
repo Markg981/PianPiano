@@ -2,6 +2,7 @@ import { useApp, type TrainTab } from '../state';
 import { Accompany } from '../train/Accompany';
 import { Dynamics } from '../train/Dynamics';
 import { Ear } from '../train/Ear';
+import { Lights } from '../train/Lights';
 import { Recordings } from '../train/Recordings';
 import { RhythmGame } from '../train/RhythmGame';
 import { Sight } from '../train/Sight';
@@ -9,6 +10,7 @@ import { Technique } from '../train/Technique';
 import { tr } from '../../i18n';
 
 const TABS: Array<{ id: TrainTab; title: string; text: string }> = [
+  { id: 'lights', title: tr('Percorso con le luci'), text: tr('La striscia LED ti guida, poi aiuta sempre meno.') },
   { id: 'sight', title: tr('Lettura a prima vista'), text: tr('Poche battute sempre nuove, al tuo livello.') },
   { id: 'ear', title: tr('Orecchio'), text: tr('Ascolti una nota o un accordo e lo ritrovi sulla tastiera.') },
   { id: 'technique', title: tr('Scale, accordi, arpeggi'), text: tr('Con le dita giuste e la velocità che cresce a poco a poco.') },
@@ -49,6 +51,7 @@ export function TrainScreen({ tab, pieceId }: { tab?: TrainTab; pieceId?: string
           {tr('Tutti gli esercizi')}
         </button>
       </div>
+      {tab === 'lights' && <Lights />}
       {tab === 'sight' && <Sight />}
       {tab === 'ear' && <Ear />}
       {tab === 'technique' && <Technique />}

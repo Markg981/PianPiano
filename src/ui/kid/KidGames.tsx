@@ -3,18 +3,19 @@ import type { CourseState, Journey } from '../../course/journey';
 import { useApp } from '../state';
 import { EchoActivity, NamesActivity, RhythmActivity, SongActivity, tuneOfPiece, type Tune } from './activities';
 import { Concert } from './Concert';
+import { LightGame } from './LightGame';
 import { Bubble } from './parts';
 import { tr } from '../../i18n';
 
-export type Game = 'echo' | 'find' | 'rhythm' | 'songs' | 'concert';
+export type Game = 'echo' | 'find' | 'rhythm' | 'songs' | 'concert' | 'lights';
 
-const ICONS: Record<Exclude<Game, 'concert'>, React.ReactNode> = {
+const ICONS: Record<Exclude<Game, 'concert' | 'lights'>, React.ReactNode> = {
   echo: <path d="M10 26v-8h8l10-8v24l-10-8zM34 16q5 6 0 12M39 11q9 11 0 22" />,
   find: <path d="M20 8a12 12 0 1 0 .1 0M29 29l11 11M20 14v12M14 20h12" />,
   rhythm: <path d="M8 18q16-9 32 0v14q-16 9-32 0zM8 18q16 9 32 0M14 4l8 10M34 4l-8 10" />,
   songs: <path d="M16 34V10l22-5v24M16 34a5 4 0 1 1-.1-.1M38 29a5 4 0 1 1-.1-.1" />,
 };
-const MENU: Array<{ id: Exclude<Game, 'concert'>; title: string }> = [
+const MENU: Array<{ id: Exclude<Game, 'concert' | 'lights'>; title: string }> = [
   { id: 'echo', title: tr('Ripeti') },
   { id: 'find', title: tr('Trova') },
   { id: 'rhythm', title: tr('Ritmo') },
@@ -64,6 +65,9 @@ export function KidGames({ game, journey, state, lessonsDone, onPick, onPlayed, 
           <i />
           <i />
         </div>
+        <button type="button" className="kid-tab kid-wide" onClick={() => onPick('lights')}>
+          {tr('Le lucine')}
+        </button>
         <button type="button" className="kid-tab kid-wide" onClick={() => onPick('concert')}>
           {tr('Fai un concerto')}
         </button>
@@ -74,6 +78,7 @@ export function KidGames({ game, journey, state, lessonsDone, onPick, onPlayed, 
   if (game === 'find') return <NamesActivity key={round} pool={[0, 2, 4, 5, 7, 9, 11]} rounds={6} intro="" onDone={again} />;
   if (game === 'rhythm') return <RhythmActivity key={round} level={2} wins={3} say={tr('Ascolta il ritmo, poi battilo uguale.')} onDone={again} />;
   if (game === 'concert') return <Concert journey={journey} state={state} lessonsDone={lessonsDone} onDone={onConcert} />;
+  if (game === 'lights') return <LightGame onPlayed={onPlayed} />;
   if (tune) {
     return (
       <SongActivity

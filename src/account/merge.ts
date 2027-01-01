@@ -25,6 +25,7 @@ function mergeTraining(newer: TrainingState | undefined, older: TrainingState | 
   const out: TrainingState = { ...older, ...newer };
   if (newer.technique || older.technique) out.technique = eachKey(newer.technique, older.technique, Math.max);
   if (newer.ear || older.ear) out.ear = eachKey(newer.ear as Record<string, number>, older.ear as Record<string, number>, Math.max) as TrainingState['ear'];
+  if (newer.lights || older.lights) out.lights = eachKey(newer.lights, older.lights, Math.max);
   if (newer.rhythm != null || older.rhythm != null) out.rhythm = maxOf(newer.rhythm, older.rhythm) ?? undefined;
   if (newer.days || older.days) out.days = [...new Set([...(newer.days ?? []), ...(older.days ?? [])])].sort().reverse().slice(0, DAYS_KEPT);
   if (newer.daily && older.daily) {

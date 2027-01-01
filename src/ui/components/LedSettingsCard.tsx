@@ -12,7 +12,7 @@ const STATUS_TEXT = { off: tr('Spenta'), connecting: tr('Collegamento…'), conn
 const ONLINE = typeof location !== 'undefined' && location.protocol === 'https:';
 
 export function LedSettingsCard() {
-  const { leds, ledClient, updateLeds, range, profile } = useApp();
+  const { leds, ledClient, updateLeds, range, profile, navigate } = useApp();
   const state = useSyncExternalStore(ledClient.subscribe, ledClient.getState);
   const [address, setAddress] = useState(leds.url);
   const [code, setCode] = useState(leds.code ?? '');
@@ -81,6 +81,10 @@ export function LedSettingsCard() {
 
       {leds.enabled && (
         <div className="stack">
+          <p>
+            {tr('C’è un percorso di lezioni fatto per la striscia.')}{' '}
+            <button type="button" className="btn small" onClick={() => navigate({ name: 'train', tab: 'lights' })}>{tr('Apri il percorso')}</button>
+          </p>
           <label className="choice">
             <input type="checkbox" checked={leds.preview} onChange={(e) => change({ preview: e.target.checked })} />
             <span>

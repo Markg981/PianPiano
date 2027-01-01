@@ -84,7 +84,8 @@ offer Web MIDI, which leaves the microphone.
 - **Hands on the keyboard** and **“Watch and listen”**: you see which finger presses which key.
 - **Two ways to be heard**: with a cable (Web MIDI) or with the [microphone](#microphone),
   for acoustic pianos and keyboards without MIDI output.
-- Optional **LED strip** above the keys, with a Raspberry Pi and a code that protects it.
+- Optional **LED strip** above the keys, with a Raspberry Pi and a code that protects it,
+  and a [path of lessons](#the-path-of-lights) in which the light helps less and less.
 - **Piano sound**: a grand piano recorded note by note, with two touch layers;
   alternatively the synthetic sound, which downloads nothing.
 - **Practice** with three views (keys, sheet music, both) and two modes (“Waits for you”
@@ -794,6 +795,30 @@ Materials, wiring and installation are in [pi/led-strip](pi/led-strip/README.md)
   have authorized the site: `sudo bash install.sh https://name.github.io`. With other browsers use localhost.
 - **Tested only in simulation**, not with a real Raspberry Pi or strip.
 
+### The path of lights
+
+A light above the key removes the effort of searching, but if it never goes away you learn to chase it instead of
+playing. So the path (Training → “The path of lights”) has eight stages and 26 exercises in which the light
+is gradually taken away:
+
+| Stage | What the light does |
+| --- | --- |
+| 1. The light points to the key | on right away |
+| 2. Blue and orange: two hands | the color tells you the hand, the dim light the next note |
+| 3. The light waits | comes late: the wait goes from 0.6 to 5 seconds, longer when you beat it, shorter when you miss |
+| 4. Remember the lights | shows a phrase once, then goes out |
+| 5. From the page to the key | the note is on the staff, the light only confirms |
+| 6. Shapes: chords and scales | lights the whole shape, then you play it in the dark |
+| 7. The light in time | two lights close in on the key and meet on the beat; then only on the beat; then dark |
+| 8. A piece, from light to dark | every note, the first of each bar, only if you stop, none |
+
+- The stars (two are enough to pass) count the notes found **before** the light helped, not those played with it.
+- It also works without a strip: the same lights appear above the on-screen keys.
+- With the strip turned on, the next exercise joins today's session. Stars are kept in the profile and merged between devices.
+- Children have six games of their own in Games → “Little lights”.
+- Nothing changes on the Raspberry Pi: the path and its logic are in `src/training/lights.ts`.
+- The waiting times were chosen on paper: they have not been tuned on people learning.
+
 ## Offline use
 
 `npm run dev` stays as it is: no caching, every change is visible immediately. The built version
@@ -959,7 +984,7 @@ backend and no Electron; the optional accounts use Supabase (`@supabase/auth-js`
 
 ## Automated tests
 
-`npm test` runs 557 tests in 34 files. The Python services have their own: `npm run audio -- --test`
+`npm test` runs 575 tests in 35 files. The Python services have their own: `npm run audio -- --test`
 and `python -m unittest` in `pi/led-strip`.
 
 | File | What it covers |
@@ -979,6 +1004,7 @@ and `python -m unittest` in `pi/led-strip`.
 | `tests/hands3d.test.ts` | fingertips on the keys, bones that do not stretch |
 | `tests/transcribe.test.ts` | from audio to piece, three versions, communication with the service, difficulty |
 | `tests/leds.test.ts` | keys and LEDs, colors, connection and reconnection |
+| `tests/lights.test.ts` | path of lights: exercises within the keyboard, light late, memory, chords, in time, stars |
 | `tests/training.test.ts`, `tests/recordings.test.ts` | today's session, stages, aids, review, generated exercises, recordings |
 | `tests/course.test.ts` | age groups, children's journeys, stars, stickers, milestones, texts for children |
 | `tests/levels.test.ts` | program by levels: entries, choice of pieces, scale tempo by age, a passed level that stays passed, next thing to do |

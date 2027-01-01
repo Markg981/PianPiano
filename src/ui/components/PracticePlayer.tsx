@@ -23,6 +23,7 @@ import { newId } from '../../instruments/profile';
 import { AIDS, aidView, HINT_AFTER_MS, type AidLevel } from '../../training/aids';
 import { backingFor, measureChords, type Chord, type MelodyNote } from '../../training/harmony';
 import { chordName } from '../../training/technique';
+import type { PieceLights } from '../../training/lights';
 import { Recorder, recordingEvents } from '../../training/recorder';
 import { ResultPanel } from './ResultPanel';
 import { ScoreView } from './ScoreView';
@@ -43,6 +44,8 @@ export interface PlayerInitial {
   labels?: KeyLabelMode;
   aid?: AidLevel;
   backing?: boolean;
+  /** Percorso con le luci: quando si accende la striscia. Sostituisce la scelta degli aiuti. */
+  lights?: PieceLights;
 }
 
 interface Props {
@@ -58,6 +61,8 @@ interface Props {
   persistPrefs?: boolean;
   suggestionsFor?: (result: AttemptResult) => Suggestion[];
   onResult?: (result: AttemptResult) => void;
+  /** La luce si è accesa perché chi suona si è fermato. */
+  onLightHelp?: () => void;
   footer?: ReactNode;
   /** Accordi noti in partenza: se mancano si ricavano dalle note. */
   chords?: Array<Chord | null>;
@@ -123,6 +128,7 @@ export function PracticePlayer({
   persistPrefs,
   suggestionsFor,
   onResult,
+  onLightHelp,
   footer,
   chords: givenChords,
   melody,
@@ -164,7 +170,8 @@ export function PracticePlayer({
   const aid = (anyPitch ? 0 : Math.min(aidChoice, maxAid)) as AidLevel;
   const aidRef = useRef(aid);
   aidRef.current = aid;
-  const hasAids = !simple && !anyPitch && (!lockMode || initial?.aid !== undefined);
+  const lights = initial?.lights;
+  const hasAids = !lights && !simple && !anyPitch && (!lockMode || initial?.aid !== undefined);
   const [backingChoice, setBacking] = useState(initial?.backing ?? (persistPrefs ? prefs.backing : undefined) ?? false);
   // Con il microfono e gli altoparlanti la base coprirebbe lo strumento: si può usare solo in cuffia.
   const micOnSpeakers = mic.listening && !micSettings.headphones;
@@ -189,12 +196,17 @@ export function PracticePlayer({
   metronomeRef.current = metronome;
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
+  const onLightHelpRef = useRef(onLightHelp);
+  onLightHelpRef.current = onLightHelp;
   const suggestionsForRef = useRef(suggestionsFor);
   suggestionsForRef.current = suggestionsFor;
 
   const running = snap.status === 'running' || snap.status === 'countin';
   const timedActive = snap.mode === 'timed' && running;
-  const aids = aidView(aid, leds.enabled);
+  const aids = lights
+    ? // Nel percorso con le luci i tasti a schermo non si colorano mai: indica soltanto la striscia.
+      { ...aidView(2, true), leds: lights !== 'none', hintWhenStuck: lights === 'stuck' || lights === 'bars' }
+    : aidView(aid, leds.enabled);
   // Con pochi aiuti si legge: lo spartito c'è sempre. Senza tastiera vera i tasti servono per suonare.
   const showKeys = snap.view !== 'score' && (aids.keyboard || !hears);
   const showScore = (snap.view !== 'keys' || aid >= 2) && xml !== null;
@@ -237,10 +249,14 @@ export function PracticePlayer({
   const waitingOn = running && snap.mode === 'wait' && snap.step ? `${snap.passes}:${snap.step.id}` : null;
   useEffect(() => {
     if (!aids.hintWhenStuck || waitingOn === null) return;
-    const id = window.setTimeout(() => setStuckAt(waitingOn), HINT_AFTER_MS);
+    const id = window.setTimeout(() => {
+      setStuckAt(waitingOn);
+      onLightHelpRef.current?.();
+    }, HINT_AFTER_MS);
     return () => window.clearTimeout(id);
   }, [aids.hintWhenStuck, waitingOn]);
-  const lit = previewing || aids.highlight || (waitingOn !== null && stuckAt === waitingOn);
+  const stuck = waitingOn !== null && stuckAt === waitingOn;
+  const lit = previewing || aids.highlight || (stuck && !lights);
   const visibleKeys = useMemo(() => (lit ? expected : new Map<number, ExpectedKey>()), [lit, expected]);
   const poses = useMemo(
     () => (showHands && !compact && !anyPitch && (aids.hands || previewing) ? handPoses(steps, shownStep?.index ?? snap.step?.index ?? 0, plan) : undefined),
@@ -458,21 +474,26 @@ export function PracticePlayer({
   }, [previewing, steps]);
 
   // ---- striscia LED: stessa scena della tastiera a schermo ------------------
+  const strip = useSyncExternalStore(ledClient.subscribe, ledClient.getState);
+  const firstOfBar = shownStep !== null && steps.find((s) => !s.isRest && s.measureIndex === shownStep.measureIndex)?.id === shownStep.id;
+  const ledOn = previewing || !lights || lights === 'all' || (lights === 'bars' && firstOfBar) || ((lights === 'bars' || lights === 'stuck') && stuck);
+  const ledFrame = useMemo(() => {
+    if (anyPitch || (!aids.leds && !previewing)) return [];
+    const following = shownStep && (!lights || lights === 'all' || previewing) ? steps.slice(shownStep.index + 1).find((s) => !s.isRest) : undefined;
+    const upcoming = new Map<number, ExpectedKey>(following?.midis.map((m) => [m, { hand: following.hands[m] ?? null }]));
+    return buildFrame({ expected: ledOn ? expected : new Map(), next: upcoming, done, wrong: flash }, range, leds);
+  }, [anyPitch, aids.leds, previewing, lights, ledOn, shownStep, steps, expected, done, flash, range, leds]);
   const ledKey = useRef<{ step: string; midis: number[] }>({ step: '', midis: [] });
   useEffect(() => {
     if (!leds.enabled) return;
-    if (anyPitch || (!aids.leds && !previewing)) return ledClient.clear();
-    const following = shownStep ? steps.slice(shownStep.index + 1).find((s) => !s.isRest) : undefined;
-    const upcoming = new Map<number, ExpectedKey>(following?.midis.map((m) => [m, { hand: following.hands[m] ?? null }]));
-    const frame = buildFrame({ expected, next: upcoming, done, wrong: flash }, range, leds);
+    if (ledFrame.length === 0) return ledClient.clear();
     const stepId = shownStep ? `${snap.passes}:${shownStep.id}` : '';
-    const midis = [...expected.keys()];
+    const midis = ledOn ? [...expected.keys()] : [];
     const repeated = stepId !== ledKey.current.step ? midis.filter((m) => ledKey.current.midis.includes(m)) : [];
     ledKey.current = { step: stepId, midis };
-    ledClient.show(frame, repeated.flatMap((m) => ledsForKey(m, range, leds)));
-  }, [leds, ledClient, anyPitch, aids.leds, previewing, shownStep, steps, expected, done, flash, range, snap.passes]);
+    ledClient.show(ledFrame, repeated.flatMap((m) => ledsForKey(m, range, leds)));
+  }, [leds, ledClient, ledFrame, ledOn, shownStep, expected, range, snap.passes]);
   useEffect(() => () => ledClient.clear(), [ledClient, leds.enabled]);
-  const strip = useSyncExternalStore(ledClient.subscribe, ledClient.getState);
 
   // ---- fine del tentativo ---------------------------------------------------
   const finishedRef = useRef(false);
@@ -908,7 +929,7 @@ export function PracticePlayer({
             showFingering={showFingering && !poses}
             demoBase={hears ? null : demoBase}
             poses={poses}
-            strip={leds.enabled && leds.preview ? { frame: strip.frame, settings: leds } : undefined}
+            strip={(lights && strip.status !== 'connected') || (leds.enabled && leds.preview) ? { frame: lights ? ledFrame : strip.frame, settings: leds } : undefined}
             onDown={(m) => hub.demoNoteOn(m)}
             onUp={(m) => hub.demoNoteOff(m)}
             ariaLabel={tr('Tastiera virtuale: i tasti segnati sono quelli da suonare')}
